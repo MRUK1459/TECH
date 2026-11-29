@@ -3,32 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>QuickPOS SL — Barcode Billing & Profit System</title>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <title>QuickPOS SL — HD Barcode Billing & Profit System</title>
+  <!-- Fallback 1D Barcode Engine (iOS / Non-Chrome browsers) -->
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #0b0f17;
-      --surface: rgba(20, 27, 40, 0.85);
+      --surface: rgba(20, 27, 40, 0.88);
       --surface-solid: #141b28;
       --surface-2: #1c2638;
       --border: rgba(255, 255, 255, 0.08);
       --text: #f3f6fc;
       --muted: #8b9bb4;
       --accent: #ff6b2c;
-      --accent-glow: rgba(255, 107, 44, 0.25);
+      --accent-glow: rgba(255, 107, 44, 0.28);
       --green: #10b981;
       --green-bg: rgba(16, 185, 129, 0.14);
       --red: #ef4444;
       --red-bg: rgba(239, 68, 68, 0.14);
-      --blue: #3b82f6;
       --radius: 16px;
       --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
 
     [data-theme="light"] {
       --bg: #f3f5f9;
-      --surface: rgba(255, 255, 255, 0.88);
+      --surface: rgba(255, 255, 255, 0.9);
       --surface-solid: #ffffff;
       --surface-2: #edf1f7;
       --border: rgba(15, 23, 42, 0.09);
@@ -72,7 +72,7 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       font-weight: 800;
       font-size: 16px;
       letter-spacing: -0.3px;
@@ -104,7 +104,6 @@
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      transition: 0.2s;
     }
 
     .pill-btn.connected {
@@ -126,7 +125,7 @@
       font-size: 15px;
     }
 
-    /* Main Layout */
+    /* Main Container */
     .container {
       max-width: 680px;
       margin: 0 auto;
@@ -137,7 +136,6 @@
     .page.active { display: block; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
-    /* Cards */
     .card {
       background: var(--surface-solid);
       border: 1px solid var(--border);
@@ -147,43 +145,123 @@
       margin-bottom: 12px;
     }
 
-    /* Scanner Box */
+    /* HD Barcode Scanner Viewport */
     .scanner-wrap {
       position: relative;
       border-radius: 14px;
       overflow: hidden;
       background: #000;
-      min-height: 190px;
+      height: 230px;
       border: 1px solid var(--border);
+      cursor: crosshair;
+      user-select: none;
     }
 
-    #reader {
+    #scannerVideo {
       width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
 
-    #reader video {
-      width: 100% !important;
-      max-height: 220px;
-      object-fit: cover;
-      border-radius: 14px;
+    /* Target Reticle for 1D Barcodes */
+    .scan-frame {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      top: 50%;
+      height: 92px;
+      transform: translateY(-50%);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-radius: 12px;
+      box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      display: none;
     }
+    .scanner-wrap.scanning .scan-frame { display: block; }
 
     .scan-laser {
       position: absolute;
-      left: 12%;
-      right: 12%;
+      left: 6%;
+      right: 6%;
       top: 50%;
       height: 2px;
       background: linear-gradient(90deg, transparent, #ff3b30, #ff6b2c, #ff3b30, transparent);
       box-shadow: 0 0 12px #ff3b30;
-      pointer-events: none;
-      animation: pulseLaser 1.6s infinite ease-in-out;
-      display: none;
+      animation: pulseLaser 1.5s infinite ease-in-out;
     }
-    .scanner-wrap.scanning .scan-laser { display: block; }
     @keyframes pulseLaser {
-      0%, 100% { opacity: 0.4; transform: scaleX(0.92); }
-      50% { opacity: 1; transform: scaleX(1); }
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
+    }
+
+    .scanner-wrap.scan-flash .scan-frame {
+      border-color: #10b981;
+      box-shadow: 0 0 0 999px rgba(16, 185, 129, 0.22);
+    }
+
+    /* Tap to focus ring */
+    .focus-ring {
+      position: absolute;
+      width: 54px;
+      height: 54px;
+      border: 2px solid var(--accent);
+      border-radius: 10px;
+      transform: translate(-50%, -50%) scale(1.2);
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.2s ease, opacity 0.25s ease;
+      z-index: 4;
+    }
+    .focus-ring.active {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Engine & Camera Floating HUD */
+    .cam-hud-top {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      z-index: 4;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .engine-badge {
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .cam-hud-actions {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hud-btn.on {
+      background: var(--accent);
+      border-color: var(--accent);
     }
 
     .scanner-overlay {
@@ -196,12 +274,36 @@
       gap: 10px;
       padding: 16px;
       text-align: center;
-      background: rgba(11, 15, 23, 0.84);
+      background: rgba(11, 15, 23, 0.88);
       color: #fff;
-      z-index: 5;
+      z-index: 6;
     }
-
     .scanner-overlay.hidden { display: none; }
+
+    /* Zoom Control Bar */
+    .zoom-bar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 9px;
+      padding: 7px 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .zoom-bar.visible { display: flex; }
+    .zoom-bar input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .zoom-val {
+      min-width: 36px;
+      text-align: right;
+      color: var(--accent);
+    }
 
     .scanner-controls {
       display: flex;
@@ -225,7 +327,6 @@
       font-family: inherit;
       font-size: 14px;
       outline: none;
-      transition: 0.2s;
     }
 
     input:focus {
@@ -245,9 +346,8 @@
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
-      transition: 0.18s;
+      transition: 0.16s;
     }
-
     .btn:active { transform: scale(0.97); }
     .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 6px 18px var(--accent-glow); }
     .btn-green { background: var(--green); color: #fff; }
@@ -255,7 +355,7 @@
     .btn-danger { background: var(--red-bg); color: var(--red); }
     .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 10px; }
 
-    /* Demo Quick Scan Chips */
+    /* Demo Test Chips */
     .demo-bar {
       margin-top: 10px;
       padding-top: 10px;
@@ -287,12 +387,9 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .chip.new-test {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
+    .chip.new-test { border-color: var(--accent); color: var(--accent); }
 
-    /* Cart List */
+    /* Cart */
     .section-head {
       display: flex;
       align-items: center;
@@ -303,7 +400,7 @@
 
     .cart-empty {
       text-align: center;
-      padding: 28px 12px;
+      padding: 26px 12px;
       color: var(--muted);
     }
 
@@ -316,7 +413,6 @@
       border-bottom: 1px solid var(--border);
     }
     .cart-item:last-child { border-bottom: none; }
-
     .item-name { font-weight: 700; font-size: 14px; }
     .item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
@@ -341,10 +437,7 @@
     }
     .qty-val { min-width: 22px; text-align: center; font-weight: 700; }
 
-    .item-total {
-      text-align: right;
-      min-width: 82px;
-    }
+    .item-total { text-align: right; min-width: 82px; }
     .item-total strong { display: block; font-size: 14px; }
     .del-link {
       background: none;
@@ -409,7 +502,7 @@
     .nav-btn span.ico { font-size: 19px; }
     .nav-btn.active { color: var(--accent); }
 
-    /* Stats Dashboard */
+    /* Reports Dashboard */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -428,11 +521,10 @@
       border-color: rgba(16, 185, 129, 0.35);
     }
     .stat-title { font-size: 12px; color: var(--muted); font-weight: 600; }
-    .stat-value { font-size: 23px; font-weight: 800; margin-top: 4px; }
+    .stat-value { font-size: 22px; font-weight: 800; margin-top: 4px; }
     .stat-card.profit .stat-value { color: var(--green); font-size: 28px; }
     .stat-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
 
-    /* List rows for Bills & Products */
     .list-row {
       display: flex;
       align-items: center;
@@ -450,14 +542,13 @@
       font-weight: 700;
     }
     .badge-green { background: var(--green-bg); color: var(--green); }
-    .badge-orange { background: var(--accent-glow); color: var(--accent); }
 
     /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
       z-index: 100;
-      background: rgba(0, 0, 0, 0.7);
+      background: rgba(0, 0, 0, 0.72);
       backdrop-filter: blur(8px);
       display: none;
       align-items: flex-end;
@@ -465,9 +556,7 @@
       padding: 12px;
     }
     .modal-backdrop.open { display: flex; }
-    @media (min-width: 600px) {
-      .modal-backdrop { align-items: center; }
-    }
+    @media (min-width: 600px) { .modal-backdrop { align-items: center; } }
 
     .modal {
       width: 100%;
@@ -480,11 +569,17 @@
       padding: 18px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     }
-    .modal-title { font-size: 17px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .modal-title {
+      font-size: 17px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
     .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
 
-    /* Checkout Screen inside Modal */
     .bill-big-box {
       text-align: center;
       padding: 14px;
@@ -519,15 +614,12 @@
       border: 1px solid rgba(16, 185, 129, 0.35);
       margin-bottom: 14px;
     }
-    .change-box.short {
-      background: var(--red-bg);
-      border-color: rgba(239, 68, 68, 0.35);
-    }
+    .change-box.short { background: var(--red-bg); border-color: rgba(239, 68, 68, 0.35); }
     .change-box .lbl { font-size: 12px; font-weight: 700; }
     .change-box .amt { font-size: 30px; font-weight: 800; color: var(--green); }
     .change-box.short .amt { color: var(--red); font-size: 22px; }
 
-    /* 58mm Thermal Receipt Preview */
+    /* 58mm Receipt */
     .receipt-paper {
       background: #fff;
       color: #111;
@@ -555,13 +647,16 @@
       border-radius: 999px;
       font-size: 13px;
       font-weight: 600;
-      border: 1px solid rgba(255,255,255,0.12);
-      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
       opacity: 0;
       pointer-events: none;
       transition: 0.25s;
       z-index: 200;
       white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -600,17 +695,34 @@
   <!-- Main Content -->
   <main class="container">
 
-    <!-- PAGE 1: POS BARCODE SCANNER & BILLING -->
+    <!-- PAGE 1: POS HD BARCODE SCANNER & BILLING -->
     <section id="page-pos" class="page active">
       <div class="card">
-        <div class="scanner-wrap" id="scannerWrap">
-          <div id="reader"></div>
-          <div class="scan-laser"></div>
-          <div id="scannerOverlay" class="scanner-overlay">
+        <div class="scanner-wrap" id="scannerWrap" onclick="tapToFocus(event)">
+          <video id="scannerVideo" playsinline autoplay muted></video>
+          <div class="scan-frame"><div class="scan-laser"></div></div>
+          <div id="focusRing" class="focus-ring"></div>
+
+          <div class="cam-hud-top">
+            <span id="engineBadge" class="engine-badge">⏳ Loading HD...</span>
+            <div class="cam-hud-actions" onclick="event.stopPropagation()">
+              <button id="torchBtn" class="hud-btn" style="display:none;" onclick="toggleTorch()">🔦 Flash</button>
+              <button id="lensBtn" class="hud-btn" style="display:none;" onclick="switchCameraLens()">🔄 Lens</button>
+            </div>
+          </div>
+
+          <div id="scannerOverlay" class="scanner-overlay" onclick="event.stopPropagation()">
             <div style="font-size:28px;">📷</div>
-            <div id="scannerMsg" style="font-weight:600;">1D Barcode Scanner සූදානම් වෙමින්...</div>
+            <div id="scannerMsg" style="font-weight:600;">HD 1D Barcode Scanner සූදානම් වෙමින්...</div>
             <button class="btn btn-primary btn-sm" onclick="startScanner()">කැමරාව ඔන් කරන්න</button>
           </div>
+        </div>
+
+        <!-- Hardware Zoom Bar (Fixes close-up blur!) -->
+        <div id="zoomBar" class="zoom-bar">
+          <span>🔍 Zoom</span>
+          <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1.8" oninput="onZoomChange(this.value)" />
+          <span id="zoomVal" class="zoom-val">1.8x</span>
         </div>
 
         <div class="scanner-controls">
@@ -695,7 +807,7 @@
 
   </main>
 
-  <!-- Sticky Bottom Checkout Bar (POS Page Only) -->
+  <!-- Sticky Checkout Bar -->
   <div id="checkoutBar" class="checkout-bar">
     <div class="checkout-inner">
       <div>
@@ -751,7 +863,7 @@
         <div class="amt" id="changeAmount">Rs. 0.00</div>
       </div>
 
-      <button id="completeBillBtn" class="btn btn-green" style="width:100%; padding:14px; font-size:15px;" onclick="completeSaleAndPrint()">
+      <button class="btn btn-green" style="width:100%; padding:14px; font-size:15px;" onclick="completeSaleAndPrint()">
         🖨️ ඊළඟ — බිල Save & ප්‍රින්ට් කරන්න
       </button>
     </div>
@@ -775,7 +887,7 @@
     </div>
   </div>
 
-  <!-- MODAL 3: ADD / EDIT PRODUCT (Auto opens on unknown barcode) -->
+  <!-- MODAL 3: ADD / EDIT PRODUCT -->
   <div id="productModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-title">
@@ -810,7 +922,7 @@
 
   <script>
     /* =========================================================================
-       DATA LAYER (Firebase Firestore වලට පස්සේ මාරු කරන්න ලේසි වෙන්න වෙන් කර ඇත)
+       DATA LAYER (Firebase Firestore වලට පස්සේ කනෙක්ට් කරන්න ලේසි වෙන්න වෙන් කර ඇත)
        ========================================================================= */
     const DEFAULT_PRODUCTS = [
       { barcode: "4791001000011", name: "Munchee Super Cream Cracker 190g", cost: 130, price: 150 },
@@ -832,12 +944,8 @@
         }
         return JSON.parse(saved);
       },
-      saveProducts(list) {
-        localStorage.setItem("qpos_products", JSON.stringify(list));
-      },
-      getBills() {
-        return JSON.parse(localStorage.getItem("qpos_bills") || "[]");
-      },
+      saveProducts(list) { localStorage.setItem("qpos_products", JSON.stringify(list)); },
+      getBills() { return JSON.parse(localStorage.getItem("qpos_bills") || "[]"); },
       saveBill(bill) {
         const bills = this.getBills();
         bills.unshift(bill);
@@ -846,31 +954,42 @@
     };
 
     /* =========================================================================
-       APP STATE
+       APP & SCANNER STATE
        ========================================================================= */
     let products = DB.getProducts();
     let cart = [];
-    let html5QrCode = null;
-    let isScanning = false;
-    let lastScanCode = "";
-    let lastScanTime = 0;
     let lastCompletedBill = null;
 
-    // Bluetooth Printer State
+    // HD Camera & Dual-Engine Scanner State
+    let mediaStream = null;
+    let videoTrack = null;
+    let isScanning = false;
+    let scannerPausedByModal = false;
+    let nativeDetector = null;
+    let scanTimer = null;
+    let zxingReader = null;
+    let rearCameras = [];
+    let currentCamIdx = 0;
+    let torchOn = false;
+
+    let lastScanCode = "";
+    let lastScanTime = 0;
+
+    // Bluetooth Printer
     let btDevice = null;
     let btCharacteristic = null;
 
     /* =========================================================================
-       SOUND (POS BEEP VIA WEB AUDIO API — NO EXTERNAL FILE NEEDED)
+       AUDIO BEEP & TOAST
        ========================================================================= */
-    function playBeep(freq = 1200, duration = 0.09) {
+    function playBeep(freq = 1350, duration = 0.08) {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "sine";
         osc.frequency.value = freq;
-        gain.gain.value = 0.12;
+        gain.gain.value = 0.14;
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start();
@@ -887,54 +1006,276 @@
     }
 
     /* =========================================================================
-       1D BARCODE SCANNER (EXCLUDES QR — RETAIL BARCODES ONLY)
+       HD 1080p CAMERA + DUAL-ENGINE 1D BARCODE SCANNER (FIXES BLUR!)
        ========================================================================= */
-    async function startScanner() {
+    async function initNativeDetector() {
+      if (!("BarcodeDetector" in window)) return null;
+      try {
+        const supported = await window.BarcodeDetector.getSupportedFormats();
+        const wanted = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"];
+        const available = wanted.filter(f => supported.includes(f));
+        if (available.includes("ean_13")) {
+          return new window.BarcodeDetector({ formats: available });
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function loadRearCameras() {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter(d => d.kind === "videoinput");
+        // Prefer rear cameras; if labels unavailable, keep all
+        const backs = cams.filter(c => !/front|user|selfie/i.test(c.label));
+        rearCameras = backs.length > 0 ? backs : cams;
+
+        const lensBtn = document.getElementById("lensBtn");
+        if (rearCameras.length > 1) {
+          lensBtn.style.display = "inline-block";
+          lensBtn.textContent = `🔄 Lens ${currentCamIdx + 1}/${rearCameras.length}`;
+        } else {
+          lensBtn.style.display = "none";
+        }
+      } catch (e) {}
+    }
+
+    async function startScanner(specificDeviceId = null) {
       const overlay = document.getElementById("scannerOverlay");
       const msg = document.getElementById("scannerMsg");
       const wrap = document.getElementById("scannerWrap");
+      const video = document.getElementById("scannerVideo");
+      const badge = document.getElementById("engineBadge");
 
-      if (isScanning) return;
-      if (typeof Html5Qrcode === "undefined") {
-        msg.textContent = "Scanner library ලෝඩ් වී නැත (ඉන්ටර්නෙට් චෙක් කරන්න).";
+      await stopScanner(false);
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        overlay.classList.remove("hidden");
+        msg.innerHTML = "කැමරාව වැඩ කිරීමට HTTPS (GitHub Pages) අවශ්‍යයි.<br><small>පහළ Demo බොත්තම් වලින් දැන් ටෙස්ට් කරන්න.</small>";
         return;
       }
 
+      const savedDeviceId = specificDeviceId || localStorage.getItem("qpos_best_cam_id");
+
+      const videoConstraints = {
+        width: { ideal: 1920, min: 1280 },
+        height: { ideal: 1080, min: 720 },
+        focusMode: { ideal: "continuous" }
+      };
+
+      if (savedDeviceId) {
+        videoConstraints.deviceId = { exact: savedDeviceId };
+      } else {
+        videoConstraints.facingMode = { ideal: "environment" };
+      }
+
       try {
-        const formats = [
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E,
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.ITF
-        ];
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+        } catch (firstErr) {
+          // Fallback if saved deviceId no longer exists or exact 1080p rejected
+          localStorage.removeItem("qpos_best_cam_id");
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+        }
 
-        html5QrCode = new Html5Qrcode("reader", { formatsToSupport: formats, verbose: false });
+        video.srcObject = mediaStream;
+        await video.play();
 
-        await html5QrCode.start(
-          { facingMode: "environment" },
-          { fps: 12, qrbox: { width: 260, height: 110 } },
-          (decodedText) => onBarcodeDetected(decodedText),
-          () => {}
-        );
+        videoTrack = mediaStream.getVideoTracks()[0];
+        await loadRearCameras();
+
+        // Match currentCamIdx to active track
+        const activeId = videoTrack.getSettings().deviceId;
+        const foundIdx = rearCameras.findIndex(c => c.deviceId === activeId);
+        if (foundIdx >= 0) {
+          currentCamIdx = foundIdx;
+          if (rearCameras.length > 1) {
+            document.getElementById("lensBtn").textContent = `🔄 Lens ${currentCamIdx + 1}/${rearCameras.length}`;
+          }
+        }
+
+        // Configure Autofocus, Auto-Zoom (fixes close-up blur), and Torch
+        await setupCameraCapabilities(videoTrack);
 
         isScanning = true;
         overlay.classList.add("hidden");
         wrap.classList.add("scanning");
         document.getElementById("camToggleBtn").textContent = "⏸️";
+
+        // Pick best barcode engine
+        nativeDetector = await initNativeDetector();
+        if (nativeDetector) {
+          const settings = videoTrack.getSettings();
+          badge.textContent = `⚡ Native HD (${settings.width || ""}×${settings.height || ""})`;
+          startNativeScanLoop(video);
+        } else {
+          badge.textContent = "🔍 ZXing HD Engine";
+          startZxingFallback(mediaStream, video);
+        }
+
       } catch (err) {
         overlay.classList.remove("hidden");
-        msg.innerHTML = "කැමරාවට අවසර නැත හෝ HTTPS අවශ්‍යයි.<br><small style='opacity:0.75;'>(GitHub Pages / HTTPS වලින් ඕපන් කරන්න. පහළ Demo බොත්තම් වලින් දැන් ටෙස්ට් කරන්න පුළුවන්)</small>";
+        msg.innerHTML = "කැමරාවට අවසර දී නැත හෝ HTTPS අවශ්‍යයි.<br><small style='opacity:0.75;'>Browser Settings වලින් Camera Permission Allow කරන්න.</small>";
       }
     }
 
-    async function stopScanner() {
-      if (html5QrCode && isScanning) {
-        try { await html5QrCode.stop(); } catch (e) {}
-        isScanning = false;
-        document.getElementById("scannerWrap").classList.remove("scanning");
+    async function setupCameraCapabilities(track) {
+      const caps = track.getCapabilities ? track.getCapabilities() : {};
+      const advanced = [];
+
+      // 1. Force Continuous Autofocus
+      if (caps.focusMode && caps.focusMode.includes("continuous")) {
+        advanced.push({ focusMode: "continuous" });
+      }
+
+      // 2. Setup Hardware Zoom Slider & Auto 1.8x Zoom (Prevents close-up blur!)
+      const zoomBar = document.getElementById("zoomBar");
+      const slider = document.getElementById("zoomSlider");
+      const zoomVal = document.getElementById("zoomVal");
+
+      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+        zoomBar.classList.add("visible");
+        slider.min = caps.zoom.min;
+        slider.max = Math.min(caps.zoom.max, 5);
+        slider.step = caps.zoom.step || 0.1;
+
+        const idealZoom = Math.min(slider.max, Math.max(caps.zoom.min, 1.8));
+        slider.value = idealZoom;
+        zoomVal.textContent = Number(idealZoom).toFixed(1) + "x";
+        advanced.push({ zoom: idealZoom });
+      } else {
+        zoomBar.classList.remove("visible");
+      }
+
+      // 3. Setup Flashlight (Torch) Button
+      const torchBtn = document.getElementById("torchBtn");
+      torchOn = false;
+      torchBtn.classList.remove("on");
+      torchBtn.style.display = caps.torch ? "inline-block" : "none";
+
+      if (advanced.length > 0) {
+        try { await track.applyConstraints({ advanced }); } catch (e) {}
+      }
+    }
+
+    async function onZoomChange(val) {
+      const num = parseFloat(val);
+      document.getElementById("zoomVal").textContent = num.toFixed(1) + "x";
+      if (!videoTrack) return;
+      try {
+        await videoTrack.applyConstraints({ advanced: [{ zoom: num }] });
+      } catch (e) {}
+    }
+
+    async function toggleTorch() {
+      if (!videoTrack) return;
+      torchOn = !torchOn;
+      try {
+        await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+        document.getElementById("torchBtn").classList.toggle("on", torchOn);
+      } catch (e) {
+        torchOn = false;
+        showToast("⚠️ Flash ඔන් කරන්න බැරි වුණා.");
+      }
+    }
+
+    async function switchCameraLens() {
+      if (rearCameras.length < 2) return;
+      currentCamIdx = (currentCamIdx + 1) % rearCameras.length;
+      const nextCam = rearCameras[currentCamIdx];
+      localStorage.setItem("qpos_best_cam_id", nextCam.deviceId);
+      showToast(`🔄 Lens ${currentCamIdx + 1} වෙත මාරු වෙමින්...`);
+      await startScanner(nextCam.deviceId);
+    }
+
+    async function tapToFocus(event) {
+      if (!isScanning || !videoTrack) return;
+      const wrap = document.getElementById("scannerWrap");
+      const rect = wrap.getBoundingClientRect();
+      const ring = document.getElementById("focusRing");
+      ring.style.left = (event.clientX - rect.left) + "px";
+      ring.style.top = (event.clientY - rect.top) + "px";
+      ring.classList.add("active");
+      setTimeout(() => ring.classList.remove("active"), 550);
+
+      try {
+        const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+        if (caps.focusMode) {
+          if (caps.focusMode.includes("single-shot")) {
+            await videoTrack.applyConstraints({ advanced: [{ focusMode: "single-shot" }] });
+            setTimeout(async () => {
+              if (videoTrack && caps.focusMode.includes("continuous")) {
+                try { await videoTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) {}
+              }
+            }, 600);
+          } else if (caps.focusMode.includes("continuous")) {
+            await videoTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+          }
+        }
+      } catch (e) {}
+    }
+
+    function startNativeScanLoop(video) {
+      clearInterval(scanTimer);
+      scanTimer = setInterval(async () => {
+        if (!isScanning || scannerPausedByModal || video.readyState < 2) return;
+        try {
+          const barcodes = await nativeDetector.detect(video);
+          if (barcodes && barcodes.length > 0) {
+            const raw = barcodes[0].rawValue;
+            if (raw) onBarcodeDetected(raw);
+          }
+        } catch (e) {}
+      }, 110);
+    }
+
+    function startZxingFallback(stream, video) {
+      if (typeof ZXing === "undefined") return;
+      try {
+        const hints = new Map();
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+          ZXing.BarcodeFormat.EAN_13,
+          ZXing.BarcodeFormat.EAN_8,
+          ZXing.BarcodeFormat.UPC_A,
+          ZXing.BarcodeFormat.UPC_E,
+          ZXing.BarcodeFormat.CODE_128,
+          ZXing.BarcodeFormat.CODE_39,
+          ZXing.BarcodeFormat.ITF
+        ]);
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+
+        zxingReader = new ZXing.BrowserMultiFormatReader(hints, 150);
+        zxingReader.decodeFromStream(stream, video, (result) => {
+          if (result && !scannerPausedByModal && isScanning) {
+            onBarcodeDetected(result.getText());
+          }
+        });
+      } catch (e) {}
+    }
+
+    async function stopScanner(showOverlayMsg = true) {
+      isScanning = false;
+      clearInterval(scanTimer);
+      scanTimer = null;
+
+      if (zxingReader) {
+        try { zxingReader.reset(); } catch (e) {}
+        zxingReader = null;
+      }
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+        videoTrack = null;
+      }
+
+      const video = document.getElementById("scannerVideo");
+      if (video) video.srcObject = null;
+
+      document.getElementById("scannerWrap").classList.remove("scanning");
+      if (showOverlayMsg) {
         document.getElementById("scannerOverlay").classList.remove("hidden");
         document.getElementById("scannerMsg").textContent = "Scanner නවතා ඇත";
         document.getElementById("camToggleBtn").textContent = "▶️";
@@ -942,7 +1283,7 @@
     }
 
     function toggleScanner() {
-      if (isScanning) stopScanner();
+      if (isScanning) stopScanner(true);
       else startScanner();
     }
 
@@ -953,19 +1294,25 @@
       const code = String(rawCode).trim();
       if (!code) return;
 
-      // Cooldown to prevent duplicate rapid scans (1.6 seconds)
       const now = Date.now();
       if (code === lastScanCode && now - lastScanTime < 1600) return;
       lastScanCode = code;
       lastScanTime = now;
 
+      // Green visual scan feedback
+      const wrap = document.getElementById("scannerWrap");
+      wrap.classList.add("scan-flash");
+      setTimeout(() => wrap.classList.remove("scan-flash"), 280);
+
       const product = products.find(p => p.barcode === code);
       if (product) {
-        playBeep(1350, 0.08);
+        playBeep(1400, 0.08);
+        if (navigator.vibrate) navigator.vibrate(45);
         addToCart(product);
         showToast(`✅ ${product.name} (+1)`);
       } else {
-        playBeep(450, 0.18);
+        playBeep(480, 0.18);
+        if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
         openProductModal(code, true);
         showToast(`🆕 නව Barcode එකක්: ${code}`);
       }
@@ -976,7 +1323,7 @@
       const input = document.getElementById("manualBarcode");
       const val = input.value.trim();
       if (!val) return;
-      lastScanTime = 0; // allow immediate manual repeat
+      lastScanTime = 0;
       onBarcodeDetected(val);
       input.value = "";
       input.focus();
@@ -984,9 +1331,8 @@
 
     function addToCart(product) {
       const existing = cart.find(c => c.barcode === product.barcode);
-      if (existing) {
-        existing.qty += 1;
-      } else {
+      if (existing) existing.qty += 1;
+      else {
         cart.push({
           barcode: product.barcode,
           name: product.name,
@@ -1029,7 +1375,7 @@
       document.getElementById("grandTotal").textContent = formatRs(getCartTotal());
 
       if (cart.length === 0) {
-        list.innerHTML = `<div class="cart-empty">බාකෝඩ් එක ස්කෑන් කරලා බිල පටන් ගන්න 👆</div>`;
+        list.innerHTML = `<div class="cart-empty">බාකෝඩ් එක අඟල් 6-8ක් දුරින් අල්ලලා ස්කෑන් කරන්න 👆</div>`;
         return;
       }
 
@@ -1060,8 +1406,8 @@
         showToast("⚠️ මුලින්ම බඩු ස්කෑන් කරන්න");
         return;
       }
-      const total = getCartTotal();
-      document.getElementById("chkTotal").textContent = formatRs(total);
+      scannerPausedByModal = true;
+      document.getElementById("chkTotal").textContent = formatRs(getCartTotal());
       const input = document.getElementById("cashInput");
       input.value = "";
       calculateChange();
@@ -1131,18 +1477,16 @@
 
       DB.saveBill(bill);
       lastCompletedBill = bill;
-      playBeep(1600, 0.12);
+      playBeep(1650, 0.12);
 
-      closeModal("checkoutModal");
+      document.getElementById("checkoutModal").classList.remove("open");
       renderReceiptModal(bill);
 
-      // Auto print if Bluetooth printer is already connected
-      if (btCharacteristic) {
-        printBluetoothCurrentBill();
-      }
+      if (btCharacteristic) printBluetoothCurrentBill();
     }
 
     function renderReceiptModal(bill) {
+      scannerPausedByModal = true;
       const html = `
         <div class="receipt-center">
           <strong style="font-size:15px;">QUICKPOS RETAIL SHOP</strong><br>
@@ -1176,7 +1520,7 @@
     }
 
     /* =========================================================================
-       BLUETOOTH 58mm THERMAL PRINTER (WEB BLUETOOTH ESC/POS)
+       BLUETOOTH 58mm THERMAL PRINTER (ESC/POS)
        ========================================================================= */
     async function connectBluetoothPrinter() {
       if (!navigator.bluetooth) {
@@ -1212,7 +1556,7 @@
           document.getElementById("btLabel").textContent = btDevice.name || "Connected";
           showToast("✅ Bluetooth Printer සම්බන්ධ වුණා!");
         } else {
-          showToast("⚠️ මේ Device එකේ Print channel එක හමු නොවුණා.");
+          showToast("⚠️ Print channel එක හමු නොවුණා.");
         }
       } catch (err) {
         showToast("Bluetooth සම්බන්ධය අවලංගු වුණා.");
@@ -1228,34 +1572,26 @@
 
       const b = lastCompletedBill;
       const line = "--------------------------------\n";
-      let text = "";
-      text += "\x1B\x40"; // ESC/POS Initialize
-      text += "\x1B\x61\x01"; // Center align
-      text += "\x1B\x45\x01QUICKPOS RETAIL SHOP\x1B\x45\x00\n";
-      text += `Bill #${b.id}  ${b.date} ${b.time}\n`;
-      text += "\x1B\x61\x00" + line; // Left align
+      let text = "\x1B\x40\x1B\x61\x01\x1B\x45\x01QUICKPOS RETAIL SHOP\x1B\x45\x00\n";
+      text += `Bill #${b.id}  ${b.date} ${b.time}\n\x1B\x61\x00${line}`;
 
       b.items.forEach(i => {
         const cleanName = i.name.replace(/[^\x20-\x7E]/g, "").slice(0, 30) || "Item";
         const left = `${i.qty} x ${i.price.toFixed(2)}`;
         const right = (i.qty * i.price).toFixed(2);
-        const spaces = Math.max(1, 32 - left.length - right.length);
-        text += `${cleanName}\n${left}${" ".repeat(spaces)}${right}\n`;
+        text += `${cleanName}\n${padRow(left, right)}`;
       });
 
       text += line;
       text += padRow("TOTAL:", `Rs.${b.total.toFixed(2)}`);
       text += padRow("CASH:", `Rs.${b.cashReceived.toFixed(2)}`);
       text += padRow("CHANGE:", `Rs.${b.change.toFixed(2)}`);
-      text += line;
-      text += "\x1B\x61\x01Thank You! Come Again!\n\n\n\n";
+      text += `${line}\x1B\x61\x01Thank You! Come Again!\n\n\n\n`;
 
       try {
-        const encoder = new TextEncoder();
-        const bytes = encoder.encode(text);
-        const chunkSize = 100;
-        for (let i = 0; i < bytes.length; i += chunkSize) {
-          await btCharacteristic.writeValue(bytes.slice(i, i + chunkSize));
+        const bytes = new TextEncoder().encode(text);
+        for (let i = 0; i < bytes.length; i += 100) {
+          await btCharacteristic.writeValue(bytes.slice(i, i + 100));
         }
         showToast("🖨️ බිල ප්‍රින්ට් වෙමින් පවතී!");
       } catch (e) {
@@ -1264,14 +1600,14 @@
     }
 
     function padRow(left, right) {
-      const sp = Math.max(1, 32 - left.length - right.length);
-      return `${left}${" ".repeat(sp)}${right}\n`;
+      return `${left}${" ".repeat(Math.max(1, 32 - left.length - right.length))}${right}\n`;
     }
 
     /* =========================================================================
        PRODUCTS CRUD
        ========================================================================= */
     function openProductModal(barcode = "", addToCartAfter = false) {
+      scannerPausedByModal = true;
       const existing = products.find(p => p.barcode === barcode);
       document.getElementById("prodModalTitle").textContent = existing
         ? "✏️ භාණ්ඩය සංස්කරණය කරන්න"
@@ -1299,9 +1635,7 @@
         const profit = p - c;
         el.style.color = profit >= 0 ? "var(--green)" : "var(--red)";
         el.textContent = `එකකින් ශුද්ධ ලාභය: ${formatRs(profit)}`;
-      } else {
-        el.textContent = "";
-      }
+      } else el.textContent = "";
     }
 
     function saveProduct(e) {
@@ -1340,9 +1674,7 @@
 
     function renderProducts() {
       const q = (document.getElementById("prodSearch").value || "").toLowerCase();
-      const filtered = products.filter(p =>
-        p.name.toLowerCase().includes(q) || p.barcode.includes(q)
-      );
+      const filtered = products.filter(p => p.name.toLowerCase().includes(q) || p.barcode.includes(q));
       document.getElementById("prodCount").textContent = products.length;
 
       const list = document.getElementById("productsList");
@@ -1427,11 +1759,7 @@
     function switchPage(pageName) {
       document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
       document.getElementById(`page-${pageName}`).classList.add("active");
-
-      document.querySelectorAll(".nav-btn").forEach(b => {
-        b.classList.toggle("active", b.dataset.page === pageName);
-      });
-
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.page === pageName));
       document.getElementById("checkoutBar").style.display = pageName === "pos" ? "block" : "none";
 
       if (pageName === "reports") renderReports();
@@ -1440,6 +1768,9 @@
 
     function closeModal(id) {
       document.getElementById(id).classList.remove("open");
+      // Resume scanner if no modals are open
+      const anyOpen = document.querySelector(".modal-backdrop.open");
+      if (!anyOpen) scannerPausedByModal = false;
     }
 
     function toggleTheme() {
