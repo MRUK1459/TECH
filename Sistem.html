@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="si" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>QuickPOS SL — Barcode Billing & Profit System</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: rgba(20, 27, 40, 0.85);
+      --surface-solid: #141b28;
+      --surface-2: #1c2638;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f6fc;
+      --muted: #8b9bb4;
+      --accent: #ff6b2c;
+      --accent-glow: rgba(255, 107, 44, 0.25);
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --blue: #3b82f6;
+      --radius: 16px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="light"] {
+      --bg: #f3f5f9;
+      --surface: rgba(255, 255, 255, 0.88);
+      --surface-solid: #ffffff;
+      --surface-2: #edf1f7;
+      --border: rgba(15, 23, 42, 0.09);
+      --text: #0f172a;
+      --muted: #64748b;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Noto Sans Sinhala', sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.3px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .pill-btn.connected {
+      border-color: var(--green);
+      background: var(--green-bg);
+      color: var(--green);
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    /* Main Layout */
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 12px 14px 165px;
+    }
+
+    .page { display: none; animation: fadeIn 0.2s ease; }
+    .page.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Cards */
+    .card {
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      margin-bottom: 12px;
+    }
+
+    /* Scanner Box */
+    .scanner-wrap {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #000;
+      min-height: 190px;
+      border: 1px solid var(--border);
+    }
+
+    #reader {
+      width: 100%;
+    }
+
+    #reader video {
+      width: 100% !important;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 14px;
+    }
+
+    .scan-laser {
+      position: absolute;
+      left: 12%;
+      right: 12%;
+      top: 50%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #ff3b30, #ff6b2c, #ff3b30, transparent);
+      box-shadow: 0 0 12px #ff3b30;
+      pointer-events: none;
+      animation: pulseLaser 1.6s infinite ease-in-out;
+      display: none;
+    }
+    .scanner-wrap.scanning .scan-laser { display: block; }
+    @keyframes pulseLaser {
+      0%, 100% { opacity: 0.4; transform: scaleX(0.92); }
+      50% { opacity: 1; transform: scaleX(1); }
+    }
+
+    .scanner-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px;
+      text-align: center;
+      background: rgba(11, 15, 23, 0.84);
+      color: #fff;
+      z-index: 5;
+    }
+
+    .scanner-overlay.hidden { display: none; }
+
+    .scanner-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      flex: 1;
+    }
+
+    input[type="text"], input[type="number"], input[type="date"] {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: 0.2s;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 11px 16px;
+      border-radius: 12px;
+      border: none;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.18s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 6px 18px var(--accent-glow); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--red-bg); color: var(--red); }
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 10px; }
+
+    /* Demo Quick Scan Chips */
+    .demo-bar {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+    .demo-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .chip-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .chip-row::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.new-test {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Cart List */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .section-title { font-weight: 700; font-size: 15px; }
+
+    .cart-empty {
+      text-align: center;
+      padding: 28px 12px;
+      color: var(--muted);
+    }
+
+    .cart-item {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .cart-item:last-child { border-bottom: none; }
+
+    .item-name { font-weight: 700; font-size: 14px; }
+    .item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .qty-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .qty-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: none;
+      background: var(--surface-solid);
+      color: var(--text);
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .qty-val { min-width: 22px; text-align: center; font-weight: 700; }
+
+    .item-total {
+      text-align: right;
+      min-width: 82px;
+    }
+    .item-total strong { display: block; font-size: 14px; }
+    .del-link {
+      background: none;
+      border: none;
+      color: var(--red);
+      font-size: 11px;
+      cursor: pointer;
+      margin-top: 2px;
+    }
+
+    /* Sticky Checkout Bar */
+    .checkout-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 64px;
+      z-index: 35;
+      padding: 10px 14px;
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border);
+    }
+    .checkout-inner {
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .total-label { font-size: 11px; color: var(--muted); }
+    .total-amount { font-size: 22px; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 64px;
+      z-index: 40;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--surface-solid);
+      border-top: 1px solid var(--border);
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-btn span.ico { font-size: 19px; }
+    .nav-btn.active { color: var(--accent); }
+
+    /* Stats Dashboard */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat-card {
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .stat-card.profit {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(16, 185, 129, 0.04));
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .stat-title { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stat-value { font-size: 23px; font-weight: 800; margin-top: 4px; }
+    .stat-card.profit .stat-value { color: var(--green); font-size: 28px; }
+    .stat-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    /* List rows for Bills & Products */
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .list-row:last-child { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-green { background: var(--green-bg); color: var(--green); }
+    .badge-orange { background: var(--accent-glow); color: var(--accent); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    @media (min-width: 600px) {
+      .modal-backdrop { align-items: center; }
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .modal-title { font-size: 17px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+
+    /* Checkout Screen inside Modal */
+    .bill-big-box {
+      text-align: center;
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      margin-bottom: 14px;
+    }
+    .bill-big-box .val { font-size: 32px; font-weight: 800; color: var(--accent); }
+
+    .cash-presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin: 8px 0 14px;
+    }
+    .preset-btn {
+      padding: 8px 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .change-box {
+      text-align: center;
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--green-bg);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      margin-bottom: 14px;
+    }
+    .change-box.short {
+      background: var(--red-bg);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .change-box .lbl { font-size: 12px; font-weight: 700; }
+    .change-box .amt { font-size: 30px; font-weight: 800; color: var(--green); }
+    .change-box.short .amt { color: var(--red); font-size: 22px; }
+
+    /* 58mm Thermal Receipt Preview */
+    .receipt-paper {
+      background: #fff;
+      color: #111;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      padding: 14px 12px;
+      border-radius: 8px;
+      margin: 10px 0 14px;
+      line-height: 1.4;
+      border: 1px dashed #999;
+    }
+    .receipt-center { text-align: center; }
+    .receipt-line { border-top: 1px dashed #333; margin: 7px 0; }
+    .receipt-row { display: flex; justify-content: space-between; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-12px);
+      background: #111827;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.25s;
+      z-index: 200;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media print {
+      body * { visibility: hidden; }
+      #receiptPrintArea, #receiptPrintArea * { visibility: visible; }
+      #receiptPrintArea {
+        position: fixed;
+        left: 0; top: 0;
+        width: 58mm;
+        border: none;
+        margin: 0;
+        padding: 4px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>QuickPOS SL</span>
+    </div>
+    <div class="top-actions">
+      <button id="btBtn" class="pill-btn" onclick="connectBluetoothPrinter()">
+        🖨️ <span id="btLabel">BT Printer</span>
+      </button>
+      <button class="icon-btn" onclick="toggleTheme()" title="Dark / Light Mode">🌓</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Main Content -->
+  <main class="container">
+
+    <!-- PAGE 1: POS BARCODE SCANNER & BILLING -->
+    <section id="page-pos" class="page active">
+      <div class="card">
+        <div class="scanner-wrap" id="scannerWrap">
+          <div id="reader"></div>
+          <div class="scan-laser"></div>
+          <div id="scannerOverlay" class="scanner-overlay">
+            <div style="font-size:28px;">📷</div>
+            <div id="scannerMsg" style="font-weight:600;">1D Barcode Scanner සූදානම් වෙමින්...</div>
+            <button class="btn btn-primary btn-sm" onclick="startScanner()">කැමරාව ඔන් කරන්න</button>
+          </div>
+        </div>
+
+        <div class="scanner-controls">
+          <form class="input-row" onsubmit="handleManualBarcode(event)">
+            <input type="text" id="manualBarcode" placeholder="Barcode අංකය ටයිප් කරන්න / USB Gun..." autocomplete="off" />
+            <button type="submit" class="btn btn-primary">Add</button>
+          </form>
+          <button id="camToggleBtn" class="btn btn-ghost btn-sm" onclick="toggleScanner()">⏸️</button>
+        </div>
+
+        <!-- Quick Demo Test Chips -->
+        <div class="demo-bar">
+          <div class="demo-label">
+            <span>⚡ Demo Test (කැමරාව නැතුව ටෙස්ට් කරන්න):</span>
+            <span>Sample SL Items</span>
+          </div>
+          <div class="chip-row">
+            <button class="chip" onclick="onBarcodeDetected('4791001000011')">🍪 Munchee Biscuit (150)</button>
+            <button class="chip" onclick="onBarcodeDetected('4791001000028')">🥤 Sprite 1.5L (420)</button>
+            <button class="chip" onclick="onBarcodeDetected('4791001000035')">🧼 Sunlight 100g (145)</button>
+            <button class="chip" onclick="onBarcodeDetected('4791001000042')">🥛 Anchor 400g (1050)</button>
+            <button class="chip" onclick="onBarcodeDetected('4791001000059')">🍜 KoththuMee (160)</button>
+            <button class="chip new-test" onclick="onBarcodeDetected('479999' + Math.floor(100000 + Math.random()*899999))">➕ අලුත් Barcode ටෙස්ට්</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Bill Cart -->
+      <div class="card">
+        <div class="section-head">
+          <span class="section-title">🧾 වත්මන් බිල (<span id="cartCount">0</span>)</span>
+          <button class="btn btn-danger btn-sm" onclick="clearCart()">Clear</button>
+        </div>
+        <div id="cartList"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: DAILY BUSINESS & NET PROFIT -->
+    <section id="page-reports" class="page">
+      <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <span style="font-weight:700;">📅 දිනය තෝරන්න:</span>
+        <input type="date" id="reportDate" style="max-width:170px;" onchange="renderReports()" />
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card profit">
+          <div class="stat-title">💰 දවසේ ශුද්ධ ලාභය (Net Profit)</div>
+          <div class="stat-value" id="statProfit">Rs. 0.00</div>
+          <div class="stat-sub" id="statMargin">ලාභ ප්‍රතිශතය: 0%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">📈 මුළු විකුණුම් (Sales)</div>
+          <div class="stat-value" id="statSales" style="font-size:19px;">Rs. 0</div>
+          <div class="stat-sub" id="statBillsCount">බිල් 0 කි</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">📦 බඩු වියදම (Cost)</div>
+          <div class="stat-value" id="statCost" style="font-size:19px;">Rs. 0</div>
+          <div class="stat-sub" id="statItemsSold">අයිටම් 0 ක්</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <span class="section-title">📋 අදාළ දින බිල් වාර්තා</span>
+        </div>
+        <div id="billsHistory"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: PRODUCTS / INVENTORY -->
+    <section id="page-products" class="page">
+      <div class="card">
+        <div class="section-head">
+          <span class="section-title">📦 භාණ්ඩ ලැයිස්තුව (<span id="prodCount">0</span>)</span>
+          <button class="btn btn-primary btn-sm" onclick="openProductModal()">+ අලුත් අයිටම්</button>
+        </div>
+        <input type="text" id="prodSearch" placeholder="නම හෝ Barcode අංකයෙන් සොයන්න..." oninput="renderProducts()" style="margin-bottom:10px;" />
+        <div id="productsList"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Sticky Bottom Checkout Bar (POS Page Only) -->
+  <div id="checkoutBar" class="checkout-bar">
+    <div class="checkout-inner">
+      <div>
+        <div class="total-label">මුළු බිල (Total Bill)</div>
+        <div class="total-amount" id="grandTotal">Rs. 0.00</div>
+      </div>
+      <button class="btn btn-primary" style="padding:13px 24px; font-size:15px;" onclick="openCheckoutModal()">
+        ඊළඟ (Next) →
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-page="pos" onclick="switchPage('pos')">
+      <span class="ico">📷</span><span>බිල් (POS)</span>
+    </button>
+    <button class="nav-btn" data-page="reports" onclick="switchPage('reports')">
+      <span class="ico">📊</span><span>ආදායම & ලාභය</span>
+    </button>
+    <button class="nav-btn" data-page="products" onclick="switchPage('products')">
+      <span class="ico">📦</span><span>භාණ්ඩ</span>
+    </button>
+  </nav>
+
+  <!-- MODAL 1: CHECKOUT & CASH BACK -->
+  <div id="checkoutModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-title">
+        <span>💵 ගෙවීම් සහ ඉතුරු මුදල්</span>
+        <button class="icon-btn" onclick="closeModal('checkoutModal')">✕</button>
+      </div>
+
+      <div class="bill-big-box">
+        <div style="font-size:12px; color:var(--muted);">ගෙවිය යුතු මුළු මුදල</div>
+        <div class="val" id="chkTotal">Rs. 0.00</div>
+      </div>
+
+      <div class="form-group">
+        <label>කස්ටමර් දුන් මුදල (Cash Received - Rs.)</label>
+        <input type="number" id="cashInput" placeholder="උදා: 5000" style="font-size:22px; font-weight:800; text-align:center;" oninput="calculateChange()" />
+      </div>
+
+      <div class="cash-presets">
+        <button class="preset-btn" onclick="setExactCash()">හරියටම</button>
+        <button class="preset-btn" onclick="setCash(500)">500</button>
+        <button class="preset-btn" onclick="setCash(1000)">1,000</button>
+        <button class="preset-btn" onclick="setCash(5000)">5,000</button>
+      </div>
+
+      <div id="changeBox" class="change-box">
+        <div class="lbl" id="changeLabel">ආපසු දිය යුතු ඉතුරු මුදල (Cash Back)</div>
+        <div class="amt" id="changeAmount">Rs. 0.00</div>
+      </div>
+
+      <button id="completeBillBtn" class="btn btn-green" style="width:100%; padding:14px; font-size:15px;" onclick="completeSaleAndPrint()">
+        🖨️ ඊළඟ — බිල Save & ප්‍රින්ට් කරන්න
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 2: RECEIPT PREVIEW & PRINT -->
+  <div id="receiptModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-title">
+        <span>✅ බිල සාර්ථකයි!</span>
+        <button class="icon-btn" onclick="finishReceipt()">✕</button>
+      </div>
+      <div id="receiptPrintArea" class="receipt-paper"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button class="btn btn-primary" onclick="printBluetoothCurrentBill()">🔵 BT Print</button>
+        <button class="btn btn-ghost" onclick="window.print()">🖨️ Normal Print</button>
+      </div>
+      <button class="btn btn-green" style="width:100%; margin-top:8px;" onclick="finishReceipt()">
+        ➕ අලුත් බිලක් පටන් ගන්න
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 3: ADD / EDIT PRODUCT (Auto opens on unknown barcode) -->
+  <div id="productModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-title">
+        <span id="prodModalTitle">🆕 අලුත් අයිටම් එකක් ඇතුළත් කරන්න</span>
+        <button class="icon-btn" onclick="closeModal('productModal')">✕</button>
+      </div>
+      <form onsubmit="saveProduct(event)">
+        <div class="form-group">
+          <label>Barcode අංකය</label>
+          <input type="text" id="pBarcode" required placeholder="479..." />
+        </div>
+        <div class="form-group">
+          <label>භාණ්ඩයේ නම (Item Name)</label>
+          <input type="text" id="pName" required placeholder="උදා: Munchee Marie 80g" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="form-group">
+            <label>ගත් මිල (Cost Rs.)</label>
+            <input type="number" step="0.01" id="pCost" required placeholder="130" oninput="previewUnitProfit()" />
+          </div>
+          <div class="form-group">
+            <label>විකුණුම් මිල (Sell Rs.)</label>
+            <input type="number" step="0.01" id="pPrice" required placeholder="150" oninput="previewUnitProfit()" />
+          </div>
+        </div>
+        <div id="unitProfitPreview" style="font-size:12px; color:var(--green); font-weight:700; margin-bottom:12px;"></div>
+        <input type="hidden" id="pAddToCartAfter" value="0" />
+        <button type="submit" class="btn btn-primary" style="width:100%;">💾 Save කරන්න</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       DATA LAYER (Firebase Firestore වලට පස්සේ මාරු කරන්න ලේසි වෙන්න වෙන් කර ඇත)
+       ========================================================================= */
+    const DEFAULT_PRODUCTS = [
+      { barcode: "4791001000011", name: "Munchee Super Cream Cracker 190g", cost: 130, price: 150 },
+      { barcode: "4791001000028", name: "Sprite 1.5L Bottle", cost: 360, price: 420 },
+      { barcode: "4791001000035", name: "Sunlight Soap 100g", cost: 125, price: 145 },
+      { barcode: "4791001000042", name: "Anchor Full Cream Milk 400g", cost: 960, price: 1050 },
+      { barcode: "4791001000059", name: "Prima KottuMee Hot & Spicy", cost: 138, price: 160 },
+      { barcode: "4791001000066", name: "Coca-Cola 1.5L Bottle", cost: 360, price: 420 },
+      { barcode: "4791001000073", name: "Signal Toothpaste 120g", cost: 245, price: 290 },
+      { barcode: "4791001000080", name: "Maliban Gold Marie 80g", cost: 85, price: 100 }
+    ];
+
+    const DB = {
+      getProducts() {
+        const saved = localStorage.getItem("qpos_products");
+        if (!saved) {
+          localStorage.setItem("qpos_products", JSON.stringify(DEFAULT_PRODUCTS));
+          return [...DEFAULT_PRODUCTS];
+        }
+        return JSON.parse(saved);
+      },
+      saveProducts(list) {
+        localStorage.setItem("qpos_products", JSON.stringify(list));
+      },
+      getBills() {
+        return JSON.parse(localStorage.getItem("qpos_bills") || "[]");
+      },
+      saveBill(bill) {
+        const bills = this.getBills();
+        bills.unshift(bill);
+        localStorage.setItem("qpos_bills", JSON.stringify(bills));
+      }
+    };
+
+    /* =========================================================================
+       APP STATE
+       ========================================================================= */
+    let products = DB.getProducts();
+    let cart = [];
+    let html5QrCode = null;
+    let isScanning = false;
+    let lastScanCode = "";
+    let lastScanTime = 0;
+    let lastCompletedBill = null;
+
+    // Bluetooth Printer State
+    let btDevice = null;
+    let btCharacteristic = null;
+
+    /* =========================================================================
+       SOUND (POS BEEP VIA WEB AUDIO API — NO EXTERNAL FILE NEEDED)
+       ========================================================================= */
+    function playBeep(freq = 1200, duration = 0.09) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.value = 0.12;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, duration * 1000);
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove("show"), 2300);
+    }
+
+    /* =========================================================================
+       1D BARCODE SCANNER (EXCLUDES QR — RETAIL BARCODES ONLY)
+       ========================================================================= */
+    async function startScanner() {
+      const overlay = document.getElementById("scannerOverlay");
+      const msg = document.getElementById("scannerMsg");
+      const wrap = document.getElementById("scannerWrap");
+
+      if (isScanning) return;
+      if (typeof Html5Qrcode === "undefined") {
+        msg.textContent = "Scanner library ලෝඩ් වී නැත (ඉන්ටර්නෙට් චෙක් කරන්න).";
+        return;
+      }
+
+      try {
+        const formats = [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.ITF
+        ];
+
+        html5QrCode = new Html5Qrcode("reader", { formatsToSupport: formats, verbose: false });
+
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 12, qrbox: { width: 260, height: 110 } },
+          (decodedText) => onBarcodeDetected(decodedText),
+          () => {}
+        );
+
+        isScanning = true;
+        overlay.classList.add("hidden");
+        wrap.classList.add("scanning");
+        document.getElementById("camToggleBtn").textContent = "⏸️";
+      } catch (err) {
+        overlay.classList.remove("hidden");
+        msg.innerHTML = "කැමරාවට අවසර නැත හෝ HTTPS අවශ්‍යයි.<br><small style='opacity:0.75;'>(GitHub Pages / HTTPS වලින් ඕපන් කරන්න. පහළ Demo බොත්තම් වලින් දැන් ටෙස්ට් කරන්න පුළුවන්)</small>";
+      }
+    }
+
+    async function stopScanner() {
+      if (html5QrCode && isScanning) {
+        try { await html5QrCode.stop(); } catch (e) {}
+        isScanning = false;
+        document.getElementById("scannerWrap").classList.remove("scanning");
+        document.getElementById("scannerOverlay").classList.remove("hidden");
+        document.getElementById("scannerMsg").textContent = "Scanner නවතා ඇත";
+        document.getElementById("camToggleBtn").textContent = "▶️";
+      }
+    }
+
+    function toggleScanner() {
+      if (isScanning) stopScanner();
+      else startScanner();
+    }
+
+    /* =========================================================================
+       BARCODE HANDLING & CART LOGIC
+       ========================================================================= */
+    function onBarcodeDetected(rawCode) {
+      const code = String(rawCode).trim();
+      if (!code) return;
+
+      // Cooldown to prevent duplicate rapid scans (1.6 seconds)
+      const now = Date.now();
+      if (code === lastScanCode && now - lastScanTime < 1600) return;
+      lastScanCode = code;
+      lastScanTime = now;
+
+      const product = products.find(p => p.barcode === code);
+      if (product) {
+        playBeep(1350, 0.08);
+        addToCart(product);
+        showToast(`✅ ${product.name} (+1)`);
+      } else {
+        playBeep(450, 0.18);
+        openProductModal(code, true);
+        showToast(`🆕 නව Barcode එකක්: ${code}`);
+      }
+    }
+
+    function handleManualBarcode(e) {
+      e.preventDefault();
+      const input = document.getElementById("manualBarcode");
+      const val = input.value.trim();
+      if (!val) return;
+      lastScanTime = 0; // allow immediate manual repeat
+      onBarcodeDetected(val);
+      input.value = "";
+      input.focus();
+    }
+
+    function addToCart(product) {
+      const existing = cart.find(c => c.barcode === product.barcode);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({
+          barcode: product.barcode,
+          name: product.name,
+          cost: Number(product.cost),
+          price: Number(product.price),
+          qty: 1
+        });
+      }
+      renderCart();
+    }
+
+    function updateQty(barcode, delta) {
+      const item = cart.find(c => c.barcode === barcode);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) cart = cart.filter(c => c.barcode !== barcode);
+      renderCart();
+    }
+
+    function removeFromCart(barcode) {
+      cart = cart.filter(c => c.barcode !== barcode);
+      renderCart();
+    }
+
+    function clearCart() {
+      if (cart.length === 0) return;
+      cart = [];
+      renderCart();
+      showToast("බිල Clear කළා");
+    }
+
+    function getCartTotal() {
+      return cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+    }
+
+    function renderCart() {
+      const list = document.getElementById("cartList");
+      const totalItems = cart.reduce((s, i) => s + i.qty, 0);
+      document.getElementById("cartCount").textContent = totalItems;
+      document.getElementById("grandTotal").textContent = formatRs(getCartTotal());
+
+      if (cart.length === 0) {
+        list.innerHTML = `<div class="cart-empty">බාකෝඩ් එක ස්කෑන් කරලා බිල පටන් ගන්න 👆</div>`;
+        return;
+      }
+
+      list.innerHTML = cart.map(item => `
+        <div class="cart-item">
+          <div>
+            <div class="item-name">${escapeHtml(item.name)}</div>
+            <div class="item-sub">Rs. ${item.price.toFixed(2)} × ${item.qty}</div>
+          </div>
+          <div class="qty-box">
+            <button class="qty-btn" onclick="updateQty('${item.barcode}', -1)">−</button>
+            <span class="qty-val">${item.qty}</span>
+            <button class="qty-btn" onclick="updateQty('${item.barcode}', 1)">+</button>
+          </div>
+          <div class="item-total">
+            <strong>${formatRs(item.price * item.qty)}</strong>
+            <button class="del-link" onclick="removeFromCart('${item.barcode}')">ඉවත් කරන්න</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    /* =========================================================================
+       CHECKOUT, CASH BACK & COMPLETE SALE
+       ========================================================================= */
+    function openCheckoutModal() {
+      if (cart.length === 0) {
+        showToast("⚠️ මුලින්ම බඩු ස්කෑන් කරන්න");
+        return;
+      }
+      const total = getCartTotal();
+      document.getElementById("chkTotal").textContent = formatRs(total);
+      const input = document.getElementById("cashInput");
+      input.value = "";
+      calculateChange();
+      document.getElementById("checkoutModal").classList.add("open");
+      setTimeout(() => input.focus(), 150);
+    }
+
+    function setExactCash() {
+      document.getElementById("cashInput").value = getCartTotal();
+      calculateChange();
+    }
+
+    function setCash(val) {
+      document.getElementById("cashInput").value = val;
+      calculateChange();
+    }
+
+    function calculateChange() {
+      const total = getCartTotal();
+      const cash = parseFloat(document.getElementById("cashInput").value) || 0;
+      const diff = cash - total;
+      const box = document.getElementById("changeBox");
+      const lbl = document.getElementById("changeLabel");
+      const amt = document.getElementById("changeAmount");
+
+      if (cash === 0) {
+        box.classList.remove("short");
+        lbl.textContent = "කස්ටමර් දුන් මුදල ඇතුළත් කරන්න";
+        amt.textContent = "Rs. 0.00";
+      } else if (diff < 0) {
+        box.classList.add("short");
+        lbl.textContent = "තව මුදල් අඩුයි";
+        amt.textContent = `තව ${formatRs(Math.abs(diff))} මදි`;
+      } else {
+        box.classList.remove("short");
+        lbl.textContent = "ආපසු දිය යුතු ඉතුරු මුදල (Cash Back)";
+        amt.textContent = formatRs(diff);
+      }
+    }
+
+    function completeSaleAndPrint() {
+      const total = getCartTotal();
+      const cashInputVal = parseFloat(document.getElementById("cashInput").value);
+      const cashReceived = isNaN(cashInputVal) ? total : cashInputVal;
+
+      if (cashReceived < total) {
+        showToast("⚠️ දුන් මුදල මුළු බිලට වඩා අඩුයි!");
+        return;
+      }
+
+      const totalCost = cart.reduce((s, i) => s + i.cost * i.qty, 0);
+      const netProfit = total - totalCost;
+      const change = cashReceived - total;
+
+      const now = new Date();
+      const bill = {
+        id: "B" + String(now.getTime()).slice(-6),
+        date: getTodayISO(now),
+        time: now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+        items: JSON.parse(JSON.stringify(cart)),
+        total,
+        totalCost,
+        netProfit,
+        cashReceived,
+        change
+      };
+
+      DB.saveBill(bill);
+      lastCompletedBill = bill;
+      playBeep(1600, 0.12);
+
+      closeModal("checkoutModal");
+      renderReceiptModal(bill);
+
+      // Auto print if Bluetooth printer is already connected
+      if (btCharacteristic) {
+        printBluetoothCurrentBill();
+      }
+    }
+
+    function renderReceiptModal(bill) {
+      const html = `
+        <div class="receipt-center">
+          <strong style="font-size:15px;">QUICKPOS RETAIL SHOP</strong><br>
+          Sri Lanka<br>
+          Bill: #${bill.id} | ${bill.date} ${bill.time}
+        </div>
+        <div class="receipt-line"></div>
+        ${bill.items.map(i => `
+          <div>${escapeHtml(i.name)}</div>
+          <div class="receipt-row">
+            <span>${i.qty} x ${i.price.toFixed(2)}</span>
+            <span>${(i.qty * i.price).toFixed(2)}</span>
+          </div>
+        `).join("")}
+        <div class="receipt-line"></div>
+        <div class="receipt-row"><strong>TOTAL:</strong><strong>Rs. ${bill.total.toFixed(2)}</strong></div>
+        <div class="receipt-row"><span>CASH:</span><span>Rs. ${bill.cashReceived.toFixed(2)}</span></div>
+        <div class="receipt-row"><strong>CHANGE:</strong><strong>Rs. ${bill.change.toFixed(2)}</strong></div>
+        <div class="receipt-line"></div>
+        <div class="receipt-center">Thank You! Come Again!</div>
+      `;
+      document.getElementById("receiptPrintArea").innerHTML = html;
+      document.getElementById("receiptModal").classList.add("open");
+    }
+
+    function finishReceipt() {
+      closeModal("receiptModal");
+      cart = [];
+      renderCart();
+      renderReports();
+    }
+
+    /* =========================================================================
+       BLUETOOTH 58mm THERMAL PRINTER (WEB BLUETOOTH ESC/POS)
+       ========================================================================= */
+    async function connectBluetoothPrinter() {
+      if (!navigator.bluetooth) {
+        showToast("⚠️ Web Bluetooth සපෝට් කරන්නේ Android Chrome (HTTPS) වල පමණයි.");
+        return;
+      }
+      try {
+        showToast("🔍 Bluetooth Printer සොයමින්...");
+        btDevice = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [
+            "000018f0-0000-1000-8000-00805f9b34fb",
+            "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+            "49535343-fe7d-4ae5-8fa9-9fafd205e455"
+          ]
+        });
+
+        const server = await btDevice.gatt.connect();
+        const services = await server.getPrimaryServices();
+        for (const service of services) {
+          const chars = await service.getCharacteristics();
+          for (const c of chars) {
+            if (c.properties.write || c.properties.writeWithoutResponse) {
+              btCharacteristic = c;
+              break;
+            }
+          }
+          if (btCharacteristic) break;
+        }
+
+        if (btCharacteristic) {
+          document.getElementById("btBtn").classList.add("connected");
+          document.getElementById("btLabel").textContent = btDevice.name || "Connected";
+          showToast("✅ Bluetooth Printer සම්බන්ධ වුණා!");
+        } else {
+          showToast("⚠️ මේ Device එකේ Print channel එක හමු නොවුණා.");
+        }
+      } catch (err) {
+        showToast("Bluetooth සම්බන්ධය අවලංගු වුණා.");
+      }
+    }
+
+    async function printBluetoothCurrentBill() {
+      if (!lastCompletedBill) return;
+      if (!btCharacteristic) {
+        await connectBluetoothPrinter();
+        if (!btCharacteristic) return;
+      }
+
+      const b = lastCompletedBill;
+      const line = "--------------------------------\n";
+      let text = "";
+      text += "\x1B\x40"; // ESC/POS Initialize
+      text += "\x1B\x61\x01"; // Center align
+      text += "\x1B\x45\x01QUICKPOS RETAIL SHOP\x1B\x45\x00\n";
+      text += `Bill #${b.id}  ${b.date} ${b.time}\n`;
+      text += "\x1B\x61\x00" + line; // Left align
+
+      b.items.forEach(i => {
+        const cleanName = i.name.replace(/[^\x20-\x7E]/g, "").slice(0, 30) || "Item";
+        const left = `${i.qty} x ${i.price.toFixed(2)}`;
+        const right = (i.qty * i.price).toFixed(2);
+        const spaces = Math.max(1, 32 - left.length - right.length);
+        text += `${cleanName}\n${left}${" ".repeat(spaces)}${right}\n`;
+      });
+
+      text += line;
+      text += padRow("TOTAL:", `Rs.${b.total.toFixed(2)}`);
+      text += padRow("CASH:", `Rs.${b.cashReceived.toFixed(2)}`);
+      text += padRow("CHANGE:", `Rs.${b.change.toFixed(2)}`);
+      text += line;
+      text += "\x1B\x61\x01Thank You! Come Again!\n\n\n\n";
+
+      try {
+        const encoder = new TextEncoder();
+        const bytes = encoder.encode(text);
+        const chunkSize = 100;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          await btCharacteristic.writeValue(bytes.slice(i, i + chunkSize));
+        }
+        showToast("🖨️ බිල ප්‍රින්ට් වෙමින් පවතී!");
+      } catch (e) {
+        showToast("⚠️ Print දෝෂයක්. නැවත BT Connect කරන්න.");
+      }
+    }
+
+    function padRow(left, right) {
+      const sp = Math.max(1, 32 - left.length - right.length);
+      return `${left}${" ".repeat(sp)}${right}\n`;
+    }
+
+    /* =========================================================================
+       PRODUCTS CRUD
+       ========================================================================= */
+    function openProductModal(barcode = "", addToCartAfter = false) {
+      const existing = products.find(p => p.barcode === barcode);
+      document.getElementById("prodModalTitle").textContent = existing
+        ? "✏️ භාණ්ඩය සංස්කරණය කරන්න"
+        : "🆕 අලුත් අයිටම් එකක් ඇතුළත් කරන්න";
+
+      document.getElementById("pBarcode").value = barcode || "";
+      document.getElementById("pName").value = existing ? existing.name : "";
+      document.getElementById("pCost").value = existing ? existing.cost : "";
+      document.getElementById("pPrice").value = existing ? existing.price : "";
+      document.getElementById("pAddToCartAfter").value = addToCartAfter ? "1" : "0";
+      previewUnitProfit();
+
+      document.getElementById("productModal").classList.add("open");
+      setTimeout(() => {
+        if (barcode) document.getElementById("pName").focus();
+        else document.getElementById("pBarcode").focus();
+      }, 150);
+    }
+
+    function previewUnitProfit() {
+      const c = parseFloat(document.getElementById("pCost").value) || 0;
+      const p = parseFloat(document.getElementById("pPrice").value) || 0;
+      const el = document.getElementById("unitProfitPreview");
+      if (p > 0) {
+        const profit = p - c;
+        el.style.color = profit >= 0 ? "var(--green)" : "var(--red)";
+        el.textContent = `එකකින් ශුද්ධ ලාභය: ${formatRs(profit)}`;
+      } else {
+        el.textContent = "";
+      }
+    }
+
+    function saveProduct(e) {
+      e.preventDefault();
+      const barcode = document.getElementById("pBarcode").value.trim();
+      const name = document.getElementById("pName").value.trim();
+      const cost = parseFloat(document.getElementById("pCost").value);
+      const price = parseFloat(document.getElementById("pPrice").value);
+      const addAfter = document.getElementById("pAddToCartAfter").value === "1";
+
+      const idx = products.findIndex(p => p.barcode === barcode);
+      const obj = { barcode, name, cost, price };
+
+      if (idx >= 0) products[idx] = obj;
+      else products.unshift(obj);
+
+      DB.saveProducts(products);
+      closeModal("productModal");
+      renderProducts();
+
+      if (addAfter) {
+        addToCart(obj);
+        showToast(`✅ ${name} Save වී බිලට එකතු වුණා!`);
+      } else {
+        showToast("✅ භාණ්ඩය Save කළා!");
+      }
+    }
+
+    function deleteProduct(barcode) {
+      if (!confirm("මේ භාණ්ඩය ඉවත් කරන්නද?")) return;
+      products = products.filter(p => p.barcode !== barcode);
+      DB.saveProducts(products);
+      renderProducts();
+      showToast("භාණ්ඩය ඉවත් කළා");
+    }
+
+    function renderProducts() {
+      const q = (document.getElementById("prodSearch").value || "").toLowerCase();
+      const filtered = products.filter(p =>
+        p.name.toLowerCase().includes(q) || p.barcode.includes(q)
+      );
+      document.getElementById("prodCount").textContent = products.length;
+
+      const list = document.getElementById("productsList");
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="cart-empty">භාණ්ඩ හමු නොවුණා.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(p => {
+        const profit = p.price - p.cost;
+        return `
+          <div class="list-row">
+            <div>
+              <div style="font-weight:700;">${escapeHtml(p.name)}</div>
+              <div class="item-sub">
+                Barcode: ${p.barcode} | ගත්: Rs.${p.cost} | විකු: <strong>Rs.${p.price}</strong>
+              </div>
+              <span class="badge badge-green" style="margin-top:4px;">ලාභය: Rs.${profit.toFixed(2)}</span>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-ghost btn-sm" onclick="openProductModal('${p.barcode}', false)">✏️</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.barcode}')">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /* =========================================================================
+       DAILY BUSINESS & NET PROFIT REPORT
+       ========================================================================= */
+    function renderReports() {
+      const dateInput = document.getElementById("reportDate");
+      if (!dateInput.value) dateInput.value = getTodayISO();
+      const selectedDate = dateInput.value;
+
+      const bills = DB.getBills().filter(b => b.date === selectedDate);
+      const totalSales = bills.reduce((s, b) => s + b.total, 0);
+      const totalCost = bills.reduce((s, b) => s + b.totalCost, 0);
+      const totalProfit = bills.reduce((s, b) => s + b.netProfit, 0);
+      const totalItems = bills.reduce((s, b) => s + b.items.reduce((x, i) => x + i.qty, 0), 0);
+      const margin = totalSales > 0 ? ((totalProfit / totalSales) * 100).toFixed(1) : 0;
+
+      document.getElementById("statProfit").textContent = formatRs(totalProfit);
+      document.getElementById("statMargin").textContent = `ලාභ ප්‍රතිශතය (Profit Margin): ${margin}%`;
+      document.getElementById("statSales").textContent = formatRs(totalSales);
+      document.getElementById("statBillsCount").textContent = `බිල් ${bills.length} කි`;
+      document.getElementById("statCost").textContent = formatRs(totalCost);
+      document.getElementById("statItemsSold").textContent = `අයිටම් ${totalItems} ක් විකුණා ඇත`;
+
+      const hist = document.getElementById("billsHistory");
+      if (bills.length === 0) {
+        hist.innerHTML = `<div class="cart-empty">මේ දිනයේ තවම බිල් නොමැත.</div>`;
+        return;
+      }
+
+      hist.innerHTML = bills.map(b => `
+        <div class="list-row">
+          <div>
+            <div style="font-weight:700;">#${b.id} <span style="color:var(--muted); font-weight:500;">(${b.time})</span></div>
+            <div class="item-sub">${b.items.map(i => `${i.name} ×${i.qty}`).join(", ")}</div>
+            <span class="badge badge-green" style="margin-top:4px;">ශුද්ධ ලාභය: ${formatRs(b.netProfit)}</span>
+          </div>
+          <div style="text-align:right;">
+            <strong style="display:block; font-size:15px;">${formatRs(b.total)}</strong>
+            <button class="btn btn-ghost btn-sm" style="margin-top:4px;" onclick='reprintBill(${JSON.stringify(b.id)})'>🖨️ බිල</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function reprintBill(billId) {
+      const bill = DB.getBills().find(b => b.id === billId);
+      if (!bill) return;
+      lastCompletedBill = bill;
+      renderReceiptModal(bill);
+    }
+
+    /* =========================================================================
+       NAVIGATION, THEME & UTILS
+       ========================================================================= */
+    function switchPage(pageName) {
+      document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+      document.getElementById(`page-${pageName}`).classList.add("active");
+
+      document.querySelectorAll(".nav-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.page === pageName);
+      });
+
+      document.getElementById("checkoutBar").style.display = pageName === "pos" ? "block" : "none";
+
+      if (pageName === "reports") renderReports();
+      if (pageName === "products") renderProducts();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      html.setAttribute("data-theme", next);
+      localStorage.setItem("qpos_theme", next);
+    }
+
+    function formatRs(num) {
+      return "Rs. " + Number(num || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getTodayISO(d = new Date()) {
+      const off = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - off).toISOString().split("T")[0];
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    /* =========================================================================
+       INIT ON LOAD
+       ========================================================================= */
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedTheme = localStorage.getItem("qpos_theme");
+      if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
+
+      renderCart();
+      renderProducts();
+      renderReports();
+      startScanner();
+    });
+  </script>
+</body>
+</html>
