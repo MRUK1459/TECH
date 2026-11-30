@@ -30,7 +30,6 @@
       font-size: 14px;
     }
 
-    /* Login Gate */
     #loginView {
       min-height: 100vh;
       display: flex;
@@ -47,34 +46,25 @@
       padding: 26px 22px;
       box-shadow: 0 20px 50px rgba(0,0,0,0.45);
     }
-    .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 18px; }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 17px; }
     .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
 
-    /* Main Panel */
     #adminApp { display: none; }
     .topbar {
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(20, 27, 40, 0.9);
+      background: rgba(20, 27, 40, 0.92);
       backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+      padding: 12px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-    }
-    .container {
-      max-width: 820px;
-      margin: 0 auto;
-      padding: 14px 14px 80px;
-    }
-    .tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      margin-bottom: 14px;
     }
+    .container { max-width: 820px; margin: 0 auto; padding: 14px 14px 80px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
     .tab-btn {
       padding: 11px 8px;
       border-radius: 12px;
@@ -86,11 +76,7 @@
       font-size: 13px;
       cursor: pointer;
     }
-    .tab-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
+    .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     .section { display: none; }
     .section.active { display: block; }
 
@@ -101,7 +87,7 @@
       padding: 16px;
       margin-bottom: 14px;
     }
-    .card-title { font-size: 15px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .card-title { font-size: 15px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
     .grid-2 { display: grid; grid-template-columns: 1fr; gap: 10px; }
     @media (min-width: 600px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
@@ -134,6 +120,7 @@
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
+      text-decoration: none;
     }
     .btn-primary { background: var(--accent); color: #fff; }
     .btn-green { background: var(--green); color: #fff; }
@@ -152,13 +139,7 @@
     }
     .row:last-child { border-bottom: none; }
     .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
-    .badge {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-    }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
     .badge-green { background: var(--green-bg); color: var(--green); }
     .badge-red { background: var(--red-bg); color: var(--red); }
     .badge-orange { background: rgba(255, 107, 44, 0.16); color: var(--accent); }
@@ -179,6 +160,8 @@
       pointer-events: none;
       transition: 0.25s;
       z-index: 200;
+      max-width: 92vw;
+      text-align: center;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
@@ -194,16 +177,16 @@
         <span class="dot"></span>
         <span>UK Billing — Admin</span>
       </div>
-      <p class="sub" style="margin-bottom:18px;">ඔයාගේ Master Admin ගිණුමෙන් Login වෙන්න.</p>
+      <p class="sub" style="margin-bottom:18px;">ඔයාගේ Master Admin Email සහ Password දමා Login වෙන්න.</p>
 
       <form id="loginForm">
         <div class="fg">
           <label>Admin Email</label>
-          <input type="email" id="adminEmail" required placeholder="admin@email.com" />
+          <input type="email" id="adminEmail" required placeholder="ukuk1459@gmail.com" autocomplete="username" />
         </div>
         <div class="fg">
           <label>Password</label>
-          <input type="password" id="adminPass" required placeholder="••••••••" />
+          <input type="password" id="adminPass" required placeholder="••••••••" autocomplete="current-password" />
         </div>
         <button type="submit" id="loginBtn" class="btn btn-primary" style="width:100%; margin-top:6px;">🔐 Admin Login</button>
       </form>
@@ -215,7 +198,10 @@
   <div id="adminApp">
     <header class="topbar">
       <div class="brand"><span class="dot"></span><span>UK Billing Admin</span></div>
-      <button class="btn btn-danger btn-sm" onclick="adminLogout()">Logout</button>
+      <div style="display:flex; gap:7px;">
+        <a href="index.html" class="btn btn-ghost btn-sm">🧾 POS</a>
+        <button class="btn btn-danger btn-sm" onclick="adminLogout()">Logout</button>
+      </div>
     </header>
 
     <main class="container">
@@ -314,9 +300,10 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, getDocs, updateDoc, deleteDoc, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, doc, setDoc, getDocs, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const ADMIN_UID = "UQfjl18oeHMopWFhg1pTIeICWTV2";
+    const ADMIN_EMAIL = "ukuk1459@gmail.com";
     const SHOP_EMAIL_DOMAIN = "@ukpos.lk";
 
     const firebaseConfig = {
@@ -337,12 +324,18 @@
     const secondaryApp = initializeApp(firebaseConfig, "ShopCreatorApp");
     const secondaryAuth = getAuth(secondaryApp);
 
+    function isMasterAdmin(user) {
+      if (!user) return false;
+      const mail = (user.email || "").trim().toLowerCase();
+      return user.uid === ADMIN_UID || mail === ADMIN_EMAIL;
+    }
+
     function showToast(msg) {
       const t = document.getElementById("toast");
       t.textContent = msg;
       t.classList.add("show");
       clearTimeout(window._tt);
-      window._tt = setTimeout(() => t.classList.remove("show"), 2600);
+      window._tt = setTimeout(() => t.classList.remove("show"), 2700);
     }
 
     function escapeHtml(s) {
@@ -351,12 +344,10 @@
       }[m]));
     }
 
-    // Auto-detect bill.html URL in the same folder
     document.getElementById("billBaseUrl").value = new URL("bill.html", window.location.href).href;
 
-    // Auth Listener
     onAuthStateChanged(auth, async (user) => {
-      if (user && user.uid === ADMIN_UID) {
+      if (isMasterAdmin(user)) {
         document.getElementById("loginView").style.display = "none";
         document.getElementById("adminApp").style.display = "block";
         loadShops();
@@ -375,15 +366,21 @@
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const errEl = document.getElementById("loginErr");
+      const btn = document.getElementById("loginBtn");
       errEl.textContent = "";
+      btn.disabled = true;
+      btn.textContent = "⏳ පරීක්ෂා කරමින්...";
       try {
         await signInWithEmailAndPassword(
           auth,
-          document.getElementById("adminEmail").value.trim(),
+          document.getElementById("adminEmail").value.trim().toLowerCase(),
           document.getElementById("adminPass").value
         );
       } catch (err) {
         errEl.textContent = "❌ Email හෝ Password වැරදියි.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔐 Admin Login";
       }
     });
 
@@ -430,7 +427,6 @@
         showToast(`✅ ${shopName} සාර්ථකව Register කළා! (User: ${rawUser})`);
         loadShops();
       } catch (err) {
-        console.error(err);
         if (err.code === "auth/email-already-in-use") {
           showToast("⚠️ මේ Username එක කලින් භාවිතා කරලා තියෙනවා.");
         } else {
@@ -459,7 +455,7 @@
           <div class="row">
             <div>
               <div style="font-weight:800; font-size:15px;">${escapeHtml(s.shopName)}</div>
-              <div class="sub">User: <strong>${escapeHtml(s.username)}</strong> | Tel: ${escapeHtml(s.phone || "-")}</div>
+              <div class="sub">User: <strong>${escapeHtml(s.username || s.email)}</strong> | Tel: ${escapeHtml(s.phone || "-")}</div>
               <div style="margin-top:5px; display:flex; gap:6px; flex-wrap:wrap;">
                 <span class="badge ${s.active !== false ? "badge-green" : "badge-red"}">${s.active !== false ? "Active" : "Blocked"}</span>
                 <span class="badge badge-orange">${s.linkedQrId ? "QR: " + escapeHtml(s.linkedQrId) : "QR ලින්ක් කර නැත"}</span>
@@ -474,7 +470,7 @@
           </div>
         `).join("");
       } catch (e) {
-        box.innerHTML = `<p class="sub" style="color:var(--red);">දත්ත ලබාගැනීමට නොහැකි වුණා.</p>`;
+        box.innerHTML = `<p class="sub" style="color:var(--red);">දත්ත ලබාගැනීමට නොහැකි වුණා (Firestore Rules Publish කර ඇත්දැයි බලන්න).</p>`;
       }
     }
     window.loadShops = loadShops;
@@ -486,7 +482,7 @@
     };
 
     window.unlinkShopQR = async (shopId, qrId) => {
-      if (!confirm("මේ කඩෙන් QR කාඩ් එක ඉවත් කරන්නද? (පස්සේ අලුත් QR එකක් ස්කෑන් කරගන්න පුළුවන්)")) return;
+      if (!confirm("මේ කඩෙන් QR කාඩ් එක ඉවත් කරන්නද?")) return;
       await updateDoc(doc(db, "shops", shopId), { linkedQrId: null });
       await updateDoc(doc(db, "qr_stands", qrId), { shopId: null, shopName: null, billStatus: "empty", liveBill: null });
       showToast("🔓 QR කාඩ් එක Unlink කළා");
@@ -548,7 +544,7 @@
               </div>
             </div>
             <div style="display:flex; gap:6px;">
-              <button class="btn btn-primary btn-sm" onclick="downloadQrPoster('${q.id}', '${escapeHtml(q.shopName || "")}')">📥 Print Card</button>
+              <button class="btn btn-primary btn-sm" onclick="downloadQrPoster('${q.id}')">📥 Print Card</button>
               <button class="btn btn-ghost btn-sm" onclick="copyQrLink('${q.id}')">🔗 Link</button>
               ${!q.shopId ? `<button class="btn btn-danger btn-sm" onclick="deleteQR('${q.id}')">🗑️</button>` : ""}
             </div>
@@ -562,8 +558,7 @@
 
     window.copyQrLink = (qrId) => {
       const base = document.getElementById("billBaseUrl").value.trim();
-      const url = `${base}?qr=${encodeURIComponent(qrId)}`;
-      navigator.clipboard.writeText(url);
+      navigator.clipboard.writeText(`${base}?qr=${encodeURIComponent(qrId)}`);
       showToast("🔗 QR Link Copy කළා!");
     };
 
@@ -574,60 +569,34 @@
       loadQRs();
     };
 
-    // Draws a crisp printable 1000x1350 PNG Stand Card ready for lamination/stand
-    window.downloadQrPoster = (qrId, shopName) => {
+    window.downloadQrPoster = (qrId) => {
       const base = document.getElementById("billBaseUrl").value.trim();
       const fullUrl = `${base}?qr=${encodeURIComponent(qrId)}`;
-
       const qr = new QRious({ value: fullUrl, size: 640, level: "H", background: "#ffffff", foreground: "#0f172a" });
 
       const c = document.createElement("canvas");
-      c.width = 1000;
-      c.height = 1350;
+      c.width = 1000; c.height = 1350;
       const ctx = c.getContext("2d");
 
-      // White card background
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, c.width, 230);
+      ctx.fillStyle = "#ff6b2c"; ctx.fillRect(0, 230, c.width, 16);
 
-      // Top dark header
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(0, 0, c.width, 230);
-
-      // Orange accent bar
-      ctx.fillStyle = "#ff6b2c";
-      ctx.fillRect(0, 230, c.width, 16);
-
-      // Header text
-      ctx.fillStyle = "#ffffff";
-      ctx.textAlign = "center";
-      ctx.font = "800 54px Inter, sans-serif";
-      ctx.fillText("INSTANT E-BILL", 500, 115);
-
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = "600 30px Inter, sans-serif";
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
+      ctx.font = "800 54px Inter, sans-serif"; ctx.fillText("INSTANT E-BILL", 500, 115);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "600 30px Inter, sans-serif";
       ctx.fillText("SCAN FOR YOUR DIGITAL PDF RECEIPT", 500, 175);
 
-      // QR Frame
-      ctx.strokeStyle = "#e2e8f0";
-      ctx.lineWidth = 6;
-      ctx.strokeRect(150, 310, 700, 700);
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 6; ctx.strokeRect(150, 310, 700, 700);
       ctx.drawImage(qr.canvas, 180, 340, 640, 640);
 
-      // Instructions below QR
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "700 36px Inter, sans-serif";
+      ctx.fillStyle = "#0f172a"; ctx.font = "700 36px Inter, sans-serif";
       ctx.fillText("Point your phone camera to download bill", 500, 1095);
-
-      ctx.fillStyle = "#ff6b2c";
-      ctx.font = "700 28px Inter, sans-serif";
+      ctx.fillStyle = "#ff6b2c"; ctx.font = "700 28px Inter, sans-serif";
       ctx.fillText("One-Time Secure Bill • Paperless POS", 500, 1150);
 
-      // Serial footer
-      ctx.fillStyle = "#f1f5f9";
-      ctx.fillRect(0, 1215, c.width, 135);
-      ctx.fillStyle = "#334155";
-      ctx.font = "700 34px monospace";
+      ctx.fillStyle = "#f1f5f9"; ctx.fillRect(0, 1215, c.width, 135);
+      ctx.fillStyle = "#334155"; ctx.font = "700 34px monospace";
       ctx.fillText(`CARD ID: ${qrId}`, 500, 1295);
 
       const link = document.createElement("a");
@@ -652,8 +621,7 @@
         if (!barcode || !name) continue;
 
         await setDoc(doc(db, "master_barcodes", barcode), {
-          barcode,
-          name,
+          barcode, name,
           cost: Number(cost) || 0,
           price: Number(price) || 0,
           updatedAt: serverTimestamp()
