@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UK Billing — Master Admin Panel</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Sinhala:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #141b28;
+      --surface-2: #1c2638;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f6fc;
+      --muted: #8b9bb4;
+      --accent: #ff6b2c;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Noto Sans Sinhala', sans-serif;
+      font-size: 14px;
+    }
+
+    /* Login Gate */
+    #loginView {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .login-box {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 26px 22px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 18px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+
+    /* Main Panel */
+    #adminApp { display: none; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(20, 27, 40, 0.9);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 14px 14px 80px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 11px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 15px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 600px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+
+    .fg { margin-bottom: 10px; }
+    .fg label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    input, textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--accent); }
+    textarea { min-height: 110px; resize: vertical; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 16px;
+      border-radius: 11px;
+      border: none;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--red-bg); color: var(--red); }
+    .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 9px; }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .row:last-child { border-bottom: none; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-green { background: var(--green-bg); color: var(--green); }
+    .badge-red { background: var(--red-bg); color: var(--red); }
+    .badge-orange { background: rgba(255, 107, 44, 0.16); color: var(--accent); }
+
+    .toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-14px);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14);
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.25s;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- ADMIN LOGIN SCREEN -->
+  <div id="loginView">
+    <div class="login-box">
+      <div class="brand" style="margin-bottom:6px;">
+        <span class="dot"></span>
+        <span>UK Billing — Admin</span>
+      </div>
+      <p class="sub" style="margin-bottom:18px;">ඔයාගේ Master Admin ගිණුමෙන් Login වෙන්න.</p>
+
+      <form id="loginForm">
+        <div class="fg">
+          <label>Admin Email</label>
+          <input type="email" id="adminEmail" required placeholder="admin@email.com" />
+        </div>
+        <div class="fg">
+          <label>Password</label>
+          <input type="password" id="adminPass" required placeholder="••••••••" />
+        </div>
+        <button type="submit" id="loginBtn" class="btn btn-primary" style="width:100%; margin-top:6px;">🔐 Admin Login</button>
+      </form>
+      <div id="loginErr" style="color:var(--red); font-size:12px; margin-top:10px; font-weight:600;"></div>
+    </div>
+  </div>
+
+  <!-- ADMIN CONTROL PANEL -->
+  <div id="adminApp">
+    <header class="topbar">
+      <div class="brand"><span class="dot"></span><span>UK Billing Admin</span></div>
+      <button class="btn btn-danger btn-sm" onclick="adminLogout()">Logout</button>
+    </header>
+
+    <main class="container">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="shops" onclick="switchTab('shops')">🏪 කඩවල්</button>
+        <button class="tab-btn" data-tab="qrs" onclick="switchTab('qrs')">🔲 Blank QR</button>
+        <button class="tab-btn" data-tab="barcodes" onclick="switchTab('barcodes')">📦 Barcodes</button>
+      </div>
+
+      <!-- TAB 1: SHOPS MANAGEMENT -->
+      <section id="tab-shops" class="section active">
+        <div class="card">
+          <div class="card-title">➕ අලුත් කඩයක් Register කරන්න</div>
+          <form id="createShopForm">
+            <div class="grid-2">
+              <div class="fg">
+                <label>කඩේ නම (Shop Name)</label>
+                <input type="text" id="sName" required placeholder="උදා: Kamal Super Stores" />
+              </div>
+              <div class="fg">
+                <label>Username (ලොගින් වෙන නම — හිස්තැන් නැතුව)</label>
+                <input type="text" id="sUser" required placeholder="උදා: kamal01" />
+              </div>
+              <div class="fg">
+                <label>Password (අකුරු 6 ට වැඩි)</label>
+                <input type="text" id="sPass" required minlength="6" placeholder="උදා: kamal123" />
+              </div>
+              <div class="fg">
+                <label>දුරකථන අංකය (Phone)</label>
+                <input type="text" id="sPhone" placeholder="077-1234567" />
+              </div>
+            </div>
+            <div class="fg">
+              <label>ලිපිනය (Address)</label>
+              <input type="text" id="sAddr" placeholder="උදා: Main Street, Galle" />
+            </div>
+            <button type="submit" id="createShopBtn" class="btn btn-primary">✅ කඩේ ගිණුම හදන්න</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>📋 ලියාපදිංචි කඩවල් (<span id="shopCount">0</span>)</span>
+            <button class="btn btn-ghost btn-sm" onclick="loadShops()">🔄 Refresh</button>
+          </div>
+          <div id="shopsList"><p class="sub">ලෝඩ් වෙමින්...</p></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: BLANK QR CARDS GENERATOR -->
+      <section id="tab-qrs" class="section">
+        <div class="card">
+          <div class="card-title">🔲 හිස් Counter QR කාඩ් (Blank QR Stands) හදන්න</div>
+          <div class="fg">
+            <label>Customer Bill Website URL (Auto හඳුනාගෙන ඇත)</label>
+            <input type="text" id="billBaseUrl" />
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="generateBlankQRs(1)">+ Blank QR 1 ක් හදන්න</button>
+            <button class="btn btn-ghost" onclick="generateBlankQRs(5)">+ Blank QR 5 ක් හදන්න</button>
+          </div>
+          <p class="sub" style="margin-top:8px;">මේ හිස් QR කාඩ් ප්‍රින්ට් කරලා ඕනෑම කඩේකට දෙන්න. එයාලා ඇප් එකෙන් ස්කෑන් කළ ගමන් Auto Register වෙනවා.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>📇 QR කාඩ් ලැයිස්තුව (<span id="qrCount">0</span>)</span>
+            <button class="btn btn-ghost btn-sm" onclick="loadQRs()">🔄 Refresh</button>
+          </div>
+          <div id="qrsList"><p class="sub">ලෝඩ් වෙමින්...</p></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: MASTER BARCODES DATABASE -->
+      <section id="tab-barcodes" class="section">
+        <div class="card">
+          <div class="card-title">📦 පොදු Barcode ඩේටාබේස් එකට අයිටම් දාන්න (Bulk / Single)</div>
+          <p class="sub" style="margin-bottom:8px;">
+            පේළියකට එක අයිටම් එක ගාණේ මේ Format එකෙන් දාන්න: <code>barcode,නම,ගත් මිල,විකුණුම් මිල</code>
+          </p>
+          <textarea id="bulkBarcodes" placeholder="4791001000011,Munchee Cream Cracker 190g,130,150&#10;4791001000028,Sprite 1.5L,360,420"></textarea>
+          <button class="btn btn-green" style="margin-top:10px;" onclick="uploadMasterBarcodes()">⬆️ Master Database එකට Upload කරන්න</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>📋 Master Barcodes (<span id="mbCount">0</span>)</span>
+            <button class="btn btn-ghost btn-sm" onclick="loadMasterBarcodes()">🔄 Refresh</button>
+          </div>
+          <div id="mbList"><p class="sub">ලෝඩ් වෙමින්...</p></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, getDocs, updateDoc, deleteDoc, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const ADMIN_UID = "UQfjl18oeHMopWFhg1pTIeICWTV2";
+    const SHOP_EMAIL_DOMAIN = "@ukpos.lk";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD5A5tJqbPyNFiT0lwhyQtKKRPpUhiUlOA",
+      authDomain: "uk-billng-system.firebaseapp.com",
+      projectId: "uk-billng-system",
+      storageBucket: "uk-billng-system.firebasestorage.app",
+      messagingSenderId: "270220303072",
+      appId: "1:270220303072:web:b472977d24e41b0891ce85",
+      measurementId: "G-JBXVQCRT8K"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Secondary Firebase App instance so creating shop users never logs Admin out
+    const secondaryApp = initializeApp(firebaseConfig, "ShopCreatorApp");
+    const secondaryAuth = getAuth(secondaryApp);
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    // Auto-detect bill.html URL in the same folder
+    document.getElementById("billBaseUrl").value = new URL("bill.html", window.location.href).href;
+
+    // Auth Listener
+    onAuthStateChanged(auth, async (user) => {
+      if (user && user.uid === ADMIN_UID) {
+        document.getElementById("loginView").style.display = "none";
+        document.getElementById("adminApp").style.display = "block";
+        loadShops();
+        loadQRs();
+        loadMasterBarcodes();
+      } else {
+        if (user) {
+          await signOut(auth);
+          document.getElementById("loginErr").textContent = "⚠️ මෙම ගිණුමට Admin අවසරය නැත.";
+        }
+        document.getElementById("loginView").style.display = "flex";
+        document.getElementById("adminApp").style.display = "none";
+      }
+    });
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("loginErr");
+      errEl.textContent = "";
+      try {
+        await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("adminEmail").value.trim(),
+          document.getElementById("adminPass").value
+        );
+      } catch (err) {
+        errEl.textContent = "❌ Email හෝ Password වැරදියි.";
+      }
+    });
+
+    window.adminLogout = () => signOut(auth);
+
+    window.switchTab = (name) => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === `tab-${name}`));
+    };
+
+    /* ================= SHOPS CRUD ================= */
+    document.getElementById("createShopForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("createShopBtn");
+      const shopName = document.getElementById("sName").value.trim();
+      const rawUser = document.getElementById("sUser").value.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
+      const password = document.getElementById("sPass").value;
+      const phone = document.getElementById("sPhone").value.trim();
+      const address = document.getElementById("sAddr").value.trim();
+
+      if (!rawUser) { showToast("⚠️ නිවැරදි Username එකක් දාන්න (ඉංග්‍රීසි අකුරු/ඉලක්කම්)"); return; }
+
+      const email = rawUser.includes("@") ? rawUser : rawUser + SHOP_EMAIL_DOMAIN;
+      btn.disabled = true;
+      btn.textContent = "⏳ හදමින් පවතී...";
+
+      try {
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+        const newUid = cred.user.uid;
+        await signOut(secondaryAuth);
+
+        await setDoc(doc(db, "shops", newUid), {
+          shopName,
+          username: rawUser,
+          email,
+          phone,
+          address,
+          active: true,
+          linkedQrId: null,
+          createdAt: serverTimestamp()
+        });
+
+        e.target.reset();
+        showToast(`✅ ${shopName} සාර්ථකව Register කළා! (User: ${rawUser})`);
+        loadShops();
+      } catch (err) {
+        console.error(err);
+        if (err.code === "auth/email-already-in-use") {
+          showToast("⚠️ මේ Username එක කලින් භාවිතා කරලා තියෙනවා.");
+        } else {
+          showToast("❌ දෝෂයක්: " + err.message);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✅ කඩේ ගිණුම හදන්න";
+      }
+    });
+
+    async function loadShops() {
+      const box = document.getElementById("shopsList");
+      try {
+        const snap = await getDocs(collection(db, "shops"));
+        const list = [];
+        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        document.getElementById("shopCount").textContent = list.length;
+
+        if (list.length === 0) {
+          box.innerHTML = `<p class="sub">තවම කඩවල් Register කර නැත.</p>`;
+          return;
+        }
+
+        box.innerHTML = list.map(s => `
+          <div class="row">
+            <div>
+              <div style="font-weight:800; font-size:15px;">${escapeHtml(s.shopName)}</div>
+              <div class="sub">User: <strong>${escapeHtml(s.username)}</strong> | Tel: ${escapeHtml(s.phone || "-")}</div>
+              <div style="margin-top:5px; display:flex; gap:6px; flex-wrap:wrap;">
+                <span class="badge ${s.active !== false ? "badge-green" : "badge-red"}">${s.active !== false ? "Active" : "Blocked"}</span>
+                <span class="badge badge-orange">${s.linkedQrId ? "QR: " + escapeHtml(s.linkedQrId) : "QR ලින්ක් කර නැත"}</span>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn ${s.active !== false ? "btn-danger" : "btn-green"} btn-sm" onclick="toggleShopActive('${s.id}', ${s.active !== false})">
+                ${s.active !== false ? "🚫 Block" : "✅ Active"}
+              </button>
+              ${s.linkedQrId ? `<button class="btn btn-ghost btn-sm" onclick="unlinkShopQR('${s.id}', '${s.linkedQrId}')">🔓 Unlink QR</button>` : ""}
+            </div>
+          </div>
+        `).join("");
+      } catch (e) {
+        box.innerHTML = `<p class="sub" style="color:var(--red);">දත්ත ලබාගැනීමට නොහැකි වුණා.</p>`;
+      }
+    }
+    window.loadShops = loadShops;
+
+    window.toggleShopActive = async (shopId, currentlyActive) => {
+      await updateDoc(doc(db, "shops", shopId), { active: !currentlyActive });
+      showToast(currentlyActive ? "🚫 කඩේ Block කළා" : "✅ කඩේ නැවත Active කළා");
+      loadShops();
+    };
+
+    window.unlinkShopQR = async (shopId, qrId) => {
+      if (!confirm("මේ කඩෙන් QR කාඩ් එක ඉවත් කරන්නද? (පස්සේ අලුත් QR එකක් ස්කෑන් කරගන්න පුළුවන්)")) return;
+      await updateDoc(doc(db, "shops", shopId), { linkedQrId: null });
+      await updateDoc(doc(db, "qr_stands", qrId), { shopId: null, shopName: null, billStatus: "empty", liveBill: null });
+      showToast("🔓 QR කාඩ් එක Unlink කළා");
+      loadShops();
+      loadQRs();
+    };
+
+    /* ================= BLANK QR GENERATOR & PRINTABLE CARD ================= */
+    function randomQrCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const arr = new Uint8Array(8);
+      crypto.getRandomValues(arr);
+      let code = "QP-";
+      for (let i = 0; i < 8; i++) code += chars[arr[i] % chars.length];
+      return code;
+    }
+
+    window.generateBlankQRs = async (count) => {
+      try {
+        for (let i = 0; i < count; i++) {
+          const qrId = randomQrCode();
+          await setDoc(doc(db, "qr_stands", qrId), {
+            qrId,
+            shopId: null,
+            shopName: null,
+            billStatus: "empty",
+            liveBill: null,
+            createdAt: serverTimestamp()
+          });
+        }
+        showToast(`✅ හිස් QR කාඩ් ${count} ක් සාර්ථකව හැදුවා!`);
+        loadQRs();
+      } catch (err) {
+        showToast("❌ Error: " + err.message);
+      }
+    };
+
+    async function loadQRs() {
+      const box = document.getElementById("qrsList");
+      try {
+        const snap = await getDocs(collection(db, "qr_stands"));
+        const list = [];
+        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        document.getElementById("qrCount").textContent = list.length;
+
+        if (list.length === 0) {
+          box.innerHTML = `<p class="sub">තවම QR කාඩ් හදලා නැත. උඩ බොත්තමෙන් හදන්න.</p>`;
+          return;
+        }
+
+        box.innerHTML = list.map(q => `
+          <div class="row">
+            <div>
+              <div style="font-weight:800; font-family:monospace; font-size:15px;">${escapeHtml(q.id)}</div>
+              <div style="margin-top:4px;">
+                ${q.shopId
+                  ? `<span class="badge badge-green">🏪 ${escapeHtml(q.shopName || "Linked Shop")}</span>`
+                  : `<span class="badge badge-orange">✨ හිස් කාඩ්පතකි (Ready to Give)</span>`}
+              </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-primary btn-sm" onclick="downloadQrPoster('${q.id}', '${escapeHtml(q.shopName || "")}')">📥 Print Card</button>
+              <button class="btn btn-ghost btn-sm" onclick="copyQrLink('${q.id}')">🔗 Link</button>
+              ${!q.shopId ? `<button class="btn btn-danger btn-sm" onclick="deleteQR('${q.id}')">🗑️</button>` : ""}
+            </div>
+          </div>
+        `).join("");
+      } catch (e) {
+        box.innerHTML = `<p class="sub" style="color:var(--red);">QR ලිස්ට් එක ලබාගැනීමට නොහැකි වුණා.</p>`;
+      }
+    }
+    window.loadQRs = loadQRs;
+
+    window.copyQrLink = (qrId) => {
+      const base = document.getElementById("billBaseUrl").value.trim();
+      const url = `${base}?qr=${encodeURIComponent(qrId)}`;
+      navigator.clipboard.writeText(url);
+      showToast("🔗 QR Link Copy කළා!");
+    };
+
+    window.deleteQR = async (qrId) => {
+      if (!confirm("මේ හිස් QR කාඩ් එක මකන්නද?")) return;
+      await deleteDoc(doc(db, "qr_stands", qrId));
+      showToast("🗑️ QR කාඩ් එක මැකුවා");
+      loadQRs();
+    };
+
+    // Draws a crisp printable 1000x1350 PNG Stand Card ready for lamination/stand
+    window.downloadQrPoster = (qrId, shopName) => {
+      const base = document.getElementById("billBaseUrl").value.trim();
+      const fullUrl = `${base}?qr=${encodeURIComponent(qrId)}`;
+
+      const qr = new QRious({ value: fullUrl, size: 640, level: "H", background: "#ffffff", foreground: "#0f172a" });
+
+      const c = document.createElement("canvas");
+      c.width = 1000;
+      c.height = 1350;
+      const ctx = c.getContext("2d");
+
+      // White card background
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Top dark header
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, c.width, 230);
+
+      // Orange accent bar
+      ctx.fillStyle = "#ff6b2c";
+      ctx.fillRect(0, 230, c.width, 16);
+
+      // Header text
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.font = "800 54px Inter, sans-serif";
+      ctx.fillText("INSTANT E-BILL", 500, 115);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "600 30px Inter, sans-serif";
+      ctx.fillText("SCAN FOR YOUR DIGITAL PDF RECEIPT", 500, 175);
+
+      // QR Frame
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(150, 310, 700, 700);
+      ctx.drawImage(qr.canvas, 180, 340, 640, 640);
+
+      // Instructions below QR
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "700 36px Inter, sans-serif";
+      ctx.fillText("Point your phone camera to download bill", 500, 1095);
+
+      ctx.fillStyle = "#ff6b2c";
+      ctx.font = "700 28px Inter, sans-serif";
+      ctx.fillText("One-Time Secure Bill • Paperless POS", 500, 1150);
+
+      // Serial footer
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillRect(0, 1215, c.width, 135);
+      ctx.fillStyle = "#334155";
+      ctx.font = "700 34px monospace";
+      ctx.fillText(`CARD ID: ${qrId}`, 500, 1295);
+
+      const link = document.createElement("a");
+      link.download = `QR_Stand_${qrId}.png`;
+      link.href = c.toDataURL("image/png");
+      link.click();
+      showToast(`📥 ${qrId} Print Card PNG ඩවුන්ලෝඩ් වුණා!`);
+    };
+
+    /* ================= MASTER BARCODES DATABASE ================= */
+    window.uploadMasterBarcodes = async () => {
+      const raw = document.getElementById("bulkBarcodes").value.trim();
+      if (!raw) { showToast("⚠️ මුලින්ම අයිටම් ලිස්ට් එක දාන්න"); return; }
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let count = 0;
+
+      for (const line of lines) {
+        const parts = line.split(",").map(p => p.trim());
+        if (parts.length < 2) continue;
+        const [barcode, name, cost = 0, price = 0] = parts;
+        if (!barcode || !name) continue;
+
+        await setDoc(doc(db, "master_barcodes", barcode), {
+          barcode,
+          name,
+          cost: Number(cost) || 0,
+          price: Number(price) || 0,
+          updatedAt: serverTimestamp()
+        });
+        count++;
+      }
+
+      document.getElementById("bulkBarcodes").value = "";
+      showToast(`✅ Master Barcodes ${count} ක් Upload කළා!`);
+      loadMasterBarcodes();
+    };
+
+    async function loadMasterBarcodes() {
+      const box = document.getElementById("mbList");
+      try {
+        const snap = await getDocs(collection(db, "master_barcodes"));
+        const list = [];
+        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        document.getElementById("mbCount").textContent = list.length;
+
+        if (list.length === 0) {
+          box.innerHTML = `<p class="sub">තවම Master Barcodes දාලා නැත.</p>`;
+          return;
+        }
+
+        box.innerHTML = list.map(m => `
+          <div class="row">
+            <div>
+              <div style="font-weight:700;">${escapeHtml(m.name)}</div>
+              <div class="sub">Barcode: ${escapeHtml(m.barcode)} | Cost: Rs.${m.cost} | Sell: Rs.${m.price}</div>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="deleteMasterBarcode('${m.id}')">🗑️</button>
+          </div>
+        `).join("");
+      } catch (e) {
+        box.innerHTML = `<p class="sub">දත්ත ලෝඩ් වී නැත.</p>`;
+      }
+    }
+    window.loadMasterBarcodes = loadMasterBarcodes;
+
+    window.deleteMasterBarcode = async (code) => {
+      await deleteDoc(doc(db, "master_barcodes", code));
+      showToast("🗑️ Barcode එක මැකුවා");
+      loadMasterBarcodes();
+    };
+  </script>
+</body>
+</html>
