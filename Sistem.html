@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>QuickPOS SL — HD Barcode Billing & Profit System</title>
-  <!-- Fallback 1D Barcode Engine (iOS / Non-Chrome browsers) -->
+  <title>UK Billing POS — Smart Barcode & E-Bill System</title>
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #0b0f17;
-      --surface: rgba(20, 27, 40, 0.88);
+      --surface: rgba(20, 27, 40, 0.9);
       --surface-solid: #141b28;
       --surface-2: #1c2638;
       --border: rgba(255, 255, 255, 0.08);
@@ -22,13 +23,15 @@
       --green-bg: rgba(16, 185, 129, 0.14);
       --red: #ef4444;
       --red-bg: rgba(239, 68, 68, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
       --radius: 16px;
       --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
 
     [data-theme="light"] {
       --bg: #f3f5f9;
-      --surface: rgba(255, 255, 255, 0.9);
+      --surface: rgba(255, 255, 255, 0.92);
       --surface-solid: #ffffff;
       --surface-2: #edf1f7;
       --border: rgba(15, 23, 42, 0.09);
@@ -37,12 +40,7 @@
       --shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     html, body {
       height: 100%;
@@ -54,84 +52,72 @@
       line-height: 1.45;
     }
 
-    /* Header */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      display: flex;
+    /* Fullscreen Views (Boot / Login / QR Setup) */
+    .full-screen {
+      min-height: 100vh;
+      display: none;
       align-items: center;
-      justify-content: space-between;
-      padding: 12px 16px;
+      justify-content: center;
+      padding: 18px;
+    }
+    .full-screen.show { display: flex; }
+
+    .auth-card {
+      width: 100%;
+      max-width: 410px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 26px 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 16px; letter-spacing: -0.3px; }
+    .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+
+    .spinner {
+      width: 42px; height: 42px;
+      border: 4px solid var(--accent-glow);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      margin: 0 auto 14px;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Main App Shell */
+    #appShell { display: none; }
+    #appShell.show { display: block; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 14px;
       background: var(--surface);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--border);
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      font-weight: 800;
-      font-size: 16px;
-      letter-spacing: -0.3px;
-    }
-
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 12px var(--accent);
-    }
-
-    .top-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .top-actions { display: flex; align-items: center; gap: 7px; }
 
     .pill-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 11px;
-      border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 10px; border-radius: 999px;
       border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
+      background: var(--surface-2); color: var(--text);
+      font-size: 11px; font-weight: 700; cursor: pointer;
     }
-
-    .pill-btn.connected {
-      border-color: var(--green);
-      background: var(--green-bg);
-      color: var(--green);
-    }
+    .pill-btn.connected { border-color: var(--green); background: var(--green-bg); color: var(--green); }
+    .pill-btn.warn { border-color: var(--amber); background: var(--amber-bg); color: var(--amber); }
 
     .icon-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      font-size: 15px;
+      width: 33px; height: 33px; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      display: grid; place-items: center; cursor: pointer; font-size: 14px;
     }
 
-    /* Main Container */
-    .container {
-      max-width: 680px;
-      margin: 0 auto;
-      padding: 12px 14px 165px;
-    }
-
+    .container { max-width: 680px; margin: 0 auto; padding: 12px 14px 168px; }
     .page { display: none; animation: fadeIn 0.2s ease; }
     .page.active { display: block; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
@@ -145,518 +131,260 @@
       margin-bottom: 12px;
     }
 
-    /* HD Barcode Scanner Viewport */
+    /* HD Barcode & QR Scanner Viewport */
     .scanner-wrap {
       position: relative;
       border-radius: 14px;
       overflow: hidden;
       background: #000;
-      height: 230px;
+      height: 225px;
       border: 1px solid var(--border);
       cursor: crosshair;
       user-select: none;
     }
+    .scanner-wrap.qr-mode { height: 260px; }
 
-    #scannerVideo {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
+    video.cam-video {
+      width: 100%; height: 100%;
+      object-fit: cover; display: block;
     }
 
-    /* Target Reticle for 1D Barcodes */
     .scan-frame {
-      position: absolute;
-      left: 10%;
-      right: 10%;
-      top: 50%;
-      height: 92px;
+      position: absolute; left: 10%; right: 10%; top: 50%; height: 92px;
       transform: translateY(-50%);
       border: 2px solid rgba(255, 255, 255, 0.35);
       border-radius: 12px;
-      box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.36);
       pointer-events: none;
       display: none;
+    }
+    .scanner-wrap.qr-mode .scan-frame {
+      width: 190px; height: 190px; left: 50%; right: auto;
+      transform: translate(-50%, -50%);
     }
     .scanner-wrap.scanning .scan-frame { display: block; }
 
     .scan-laser {
-      position: absolute;
-      left: 6%;
-      right: 6%;
-      top: 50%;
-      height: 2px;
+      position: absolute; left: 6%; right: 6%; top: 50%; height: 2px;
       background: linear-gradient(90deg, transparent, #ff3b30, #ff6b2c, #ff3b30, transparent);
       box-shadow: 0 0 12px #ff3b30;
       animation: pulseLaser 1.5s infinite ease-in-out;
     }
-    @keyframes pulseLaser {
-      0%, 100% { opacity: 0.45; }
-      50% { opacity: 1; }
-    }
+    @keyframes pulseLaser { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 
     .scanner-wrap.scan-flash .scan-frame {
       border-color: #10b981;
       box-shadow: 0 0 0 999px rgba(16, 185, 129, 0.22);
     }
 
-    /* Tap to focus ring */
     .focus-ring {
-      position: absolute;
-      width: 54px;
-      height: 54px;
-      border: 2px solid var(--accent);
-      border-radius: 10px;
+      position: absolute; width: 52px; height: 52px;
+      border: 2px solid var(--accent); border-radius: 10px;
       transform: translate(-50%, -50%) scale(1.2);
-      pointer-events: none;
-      opacity: 0;
-      transition: transform 0.2s ease, opacity 0.25s ease;
-      z-index: 4;
+      pointer-events: none; opacity: 0;
+      transition: transform 0.2s ease, opacity 0.25s ease; z-index: 4;
     }
-    .focus-ring.active {
-      opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
-    }
+    .focus-ring.active { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
-    /* Engine & Camera Floating HUD */
     .cam-hud-top {
-      position: absolute;
-      top: 8px;
-      left: 8px;
-      right: 8px;
-      z-index: 4;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      pointer-events: none;
+      position: absolute; top: 8px; left: 8px; right: 8px; z-index: 4;
+      display: flex; justify-content: space-between; align-items: center; pointer-events: none;
     }
-
     .engine-badge {
-      background: rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(8px);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 4px 8px;
-      border-radius: 999px;
-      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(8px);
+      color: #fff; font-size: 10px; font-weight: 700;
+      padding: 4px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.15);
     }
-
-    .cam-hud-actions {
-      display: flex;
-      gap: 6px;
-      pointer-events: auto;
-    }
-
+    .cam-hud-actions { display: flex; gap: 6px; pointer-events: auto; }
     .hud-btn {
-      background: rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(8px);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 999px;
-      padding: 5px 10px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
+      background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(8px);
+      color: #fff; border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
     }
-    .hud-btn.on {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
+    .hud-btn.on { background: var(--accent); border-color: var(--accent); }
 
     .scanner-overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      padding: 16px;
-      text-align: center;
-      background: rgba(11, 15, 23, 0.88);
-      color: #fff;
-      z-index: 6;
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; padding: 16px; text-align: center;
+      background: rgba(11, 15, 23, 0.88); color: #fff; z-index: 6;
     }
     .scanner-overlay.hidden { display: none; }
 
-    /* Zoom Control Bar */
     .zoom-bar {
-      display: none;
-      align-items: center;
-      gap: 10px;
-      margin-top: 9px;
-      padding: 7px 11px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      font-size: 12px;
-      font-weight: 700;
+      display: none; align-items: center; gap: 10px;
+      margin-top: 9px; padding: 7px 11px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; font-size: 12px; font-weight: 700;
     }
     .zoom-bar.visible { display: flex; }
-    .zoom-bar input[type="range"] {
-      flex: 1;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-    .zoom-val {
-      min-width: 36px;
-      text-align: right;
-      color: var(--accent);
-    }
+    .zoom-bar input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+    .zoom-val { min-width: 36px; text-align: right; color: var(--accent); }
 
-    .scanner-controls {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-    }
+    .scanner-controls { display: flex; gap: 8px; margin-top: 10px; }
+    .input-row { display: flex; gap: 8px; flex: 1; }
 
-    .input-row {
-      display: flex;
-      gap: 8px;
-      flex: 1;
+    input[type="text"], input[type="password"], input[type="number"], input[type="date"] {
+      width: 100%; padding: 11px 13px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-family: inherit; font-size: 14px; outline: none;
     }
-
-    input[type="text"], input[type="number"], input[type="date"] {
-      width: 100%;
-      padding: 11px 13px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 14px;
-      outline: none;
-    }
-
-    input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-glow);
-    }
+    input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
 
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      padding: 11px 16px;
-      border-radius: 12px;
-      border: none;
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: 0.16s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 11px 16px; border-radius: 12px; border: none;
+      font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: 0.16s;
     }
     .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 6px 18px var(--accent-glow); }
     .btn-green { background: var(--green); color: #fff; }
     .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn-danger { background: var(--red-bg); color: var(--red); }
     .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 10px; }
 
-    /* Demo Test Chips */
-    .demo-bar {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px dashed var(--border);
-    }
-    .demo-label {
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 6px;
-      display: flex;
-      justify-content: space-between;
-    }
-    .chip-row {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 2px;
-      scrollbar-width: none;
-    }
-    .chip-row::-webkit-scrollbar { display: none; }
-    .chip {
-      flex: 0 0 auto;
-      padding: 6px 10px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .chip.new-test { border-color: var(--accent); color: var(--accent); }
-
     /* Cart */
-    .section-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
-    }
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
     .section-title { font-weight: 700; font-size: 15px; }
-
-    .cart-empty {
-      text-align: center;
-      padding: 26px 12px;
-      color: var(--muted);
-    }
+    .cart-empty { text-align: center; padding: 24px 12px; color: var(--muted); }
 
     .cart-item {
-      display: grid;
-      grid-template-columns: 1fr auto auto;
-      align-items: center;
-      gap: 10px;
-      padding: 11px 0;
-      border-bottom: 1px solid var(--border);
+      display: grid; grid-template-columns: 1fr auto auto;
+      align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border);
     }
     .cart-item:last-child { border-bottom: none; }
     .item-name { font-weight: 700; font-size: 14px; }
     .item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
     .qty-box {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--surface-2);
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
+      display: flex; align-items: center; gap: 6px;
+      background: var(--surface-2); padding: 4px; border-radius: 10px; border: 1px solid var(--border);
     }
     .qty-btn {
-      width: 26px;
-      height: 26px;
-      border-radius: 7px;
-      border: none;
-      background: var(--surface-solid);
-      color: var(--text);
-      font-weight: 800;
-      cursor: pointer;
+      width: 26px; height: 26px; border-radius: 7px; border: none;
+      background: var(--surface-solid); color: var(--text); font-weight: 800; cursor: pointer;
     }
     .qty-val { min-width: 22px; text-align: center; font-weight: 700; }
-
     .item-total { text-align: right; min-width: 82px; }
     .item-total strong { display: block; font-size: 14px; }
-    .del-link {
-      background: none;
-      border: none;
-      color: var(--red);
-      font-size: 11px;
-      cursor: pointer;
-      margin-top: 2px;
-    }
+    .del-link { background: none; border: none; color: var(--red); font-size: 11px; cursor: pointer; margin-top: 2px; }
 
     /* Sticky Checkout Bar */
     .checkout-bar {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 64px;
-      z-index: 35;
-      padding: 10px 14px;
-      background: var(--surface);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      position: fixed; left: 0; right: 0; bottom: 64px; z-index: 35;
+      padding: 10px 14px; background: var(--surface);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
       border-top: 1px solid var(--border);
     }
-    .checkout-inner {
-      max-width: 680px;
-      margin: 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
+    .checkout-inner { max-width: 680px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .total-label { font-size: 11px; color: var(--muted); }
     .total-amount { font-size: 22px; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
 
     /* Bottom Navigation */
     .bottom-nav {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 64px;
-      z-index: 40;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      background: var(--surface-solid);
-      border-top: 1px solid var(--border);
+      position: fixed; left: 0; right: 0; bottom: 0; height: 64px; z-index: 40;
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      background: var(--surface-solid); border-top: 1px solid var(--border);
     }
     .nav-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      font-family: inherit;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
     }
     .nav-btn span.ico { font-size: 19px; }
     .nav-btn.active { color: var(--accent); }
 
     /* Reports Dashboard */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .stat-card {
-      background: var(--surface-solid);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-    }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+    .stat-card { background: var(--surface-solid); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
     .stat-card.profit {
       grid-column: 1 / -1;
       background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(16, 185, 129, 0.04));
       border-color: rgba(16, 185, 129, 0.35);
     }
     .stat-title { font-size: 12px; color: var(--muted); font-weight: 600; }
-    .stat-value { font-size: 22px; font-weight: 800; margin-top: 4px; }
+    .stat-value { font-size: 21px; font-weight: 800; margin-top: 4px; }
     .stat-card.profit .stat-value { color: var(--green); font-size: 28px; }
     .stat-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
 
     .list-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 11px 0;
-      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border);
     }
     .list-row:last-child { border-bottom: none; }
-    .badge {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-    }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
     .badge-green { background: var(--green-bg); color: var(--green); }
+    .badge-orange { background: var(--accent-glow); color: var(--accent); }
 
     /* Modals */
     .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      background: rgba(0, 0, 0, 0.72);
-      backdrop-filter: blur(8px);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 12px;
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0, 0, 0, 0.74); backdrop-filter: blur(8px);
+      display: none; align-items: flex-end; justify-content: center; padding: 12px;
     }
     .modal-backdrop.open { display: flex; }
     @media (min-width: 600px) { .modal-backdrop { align-items: center; } }
 
     .modal {
-      width: 100%;
-      max-width: 440px;
-      max-height: 92vh;
-      overflow-y: auto;
-      background: var(--surface-solid);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 18px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto;
+      background: var(--surface-solid); border: 1px solid var(--border);
+      border-radius: 20px; padding: 18px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     }
-    .modal-title {
-      font-size: 17px;
-      font-weight: 800;
-      margin-bottom: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
+    .modal-title { font-size: 17px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
     .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
 
-    .bill-big-box {
-      text-align: center;
-      padding: 14px;
-      border-radius: 14px;
-      background: var(--surface-2);
-      margin-bottom: 14px;
-    }
+    .bill-big-box { text-align: center; padding: 14px; border-radius: 14px; background: var(--surface-2); margin-bottom: 14px; }
     .bill-big-box .val { font-size: 32px; font-weight: 800; color: var(--accent); }
 
-    .cash-presets {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      margin: 8px 0 14px;
-    }
+    .cash-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 14px; }
     .preset-btn {
-      padding: 8px 4px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      font-weight: 700;
-      font-size: 12px;
-      cursor: pointer;
+      padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 700; font-size: 12px; cursor: pointer;
     }
 
     .change-box {
-      text-align: center;
-      padding: 14px;
-      border-radius: 14px;
-      background: var(--green-bg);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      margin-bottom: 14px;
+      text-align: center; padding: 14px; border-radius: 14px;
+      background: var(--green-bg); border: 1px solid rgba(16, 185, 129, 0.35); margin-bottom: 14px;
     }
     .change-box.short { background: var(--red-bg); border-color: rgba(239, 68, 68, 0.35); }
     .change-box .lbl { font-size: 12px; font-weight: 700; }
     .change-box .amt { font-size: 30px; font-weight: 800; color: var(--green); }
     .change-box.short .amt { color: var(--red); font-size: 22px; }
 
-    /* 58mm Receipt */
+    /* Live Counter QR Status Box inside Receipt Modal */
+    .qr-live-box {
+      padding: 12px; border-radius: 13px; margin-bottom: 12px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      text-align: center; font-size: 13px; font-weight: 700;
+    }
+    .qr-live-box.waiting {
+      background: var(--amber-bg); border-color: rgba(245, 158, 11, 0.4); color: var(--amber);
+    }
+    .qr-live-box.claimed {
+      background: var(--green-bg); border-color: rgba(16, 185, 129, 0.4); color: var(--green);
+    }
+
+    /* 58mm Receipt Preview */
     .receipt-paper {
-      background: #fff;
-      color: #111;
-      font-family: 'Courier New', monospace;
-      font-size: 12px;
-      padding: 14px 12px;
-      border-radius: 8px;
-      margin: 10px 0 14px;
-      line-height: 1.4;
-      border: 1px dashed #999;
+      background: #fff; color: #111;
+      font-family: 'Inter', 'Noto Sans Sinhala', sans-serif;
+      font-size: 12px; padding: 16px 14px; border-radius: 10px;
+      margin: 8px 0 12px; line-height: 1.45; border: 1px dashed #999;
     }
     .receipt-center { text-align: center; }
-    .receipt-line { border-top: 1px dashed #333; margin: 7px 0; }
-    .receipt-row { display: flex; justify-content: space-between; }
+    .receipt-line { border-top: 1px dashed #444; margin: 8px 0; }
+    .receipt-row { display: flex; justify-content: space-between; gap: 8px; }
 
     /* Toast */
     .toast {
-      position: fixed;
-      top: 66px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-12px);
-      background: #111827;
-      color: #fff;
-      padding: 9px 16px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      border: 1px solid rgba(255,255,255,0.14);
-      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
-      opacity: 0;
-      pointer-events: none;
-      transition: 0.25s;
-      z-index: 200;
-      white-space: nowrap;
-      max-width: 92vw;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%) translateY(-12px);
+      background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45); opacity: 0; pointer-events: none;
+      transition: 0.25s; z-index: 250; white-space: nowrap; max-width: 92vw;
+      overflow: hidden; text-overflow: ellipsis;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -664,174 +392,223 @@
       body * { visibility: hidden; }
       #receiptPrintArea, #receiptPrintArea * { visibility: visible; }
       #receiptPrintArea {
-        position: fixed;
-        left: 0; top: 0;
-        width: 58mm;
-        border: none;
-        margin: 0;
-        padding: 4px;
+        position: fixed; left: 0; top: 0; width: 58mm; border: none; margin: 0; padding: 4px;
       }
     }
   </style>
 </head>
 <body>
 
-  <!-- Top Header -->
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-dot"></span>
-      <span>QuickPOS SL</span>
-    </div>
-    <div class="top-actions">
-      <button id="btBtn" class="pill-btn" onclick="connectBluetoothPrinter()">
-        🖨️ <span id="btLabel">BT Printer</span>
-      </button>
-      <button class="icon-btn" onclick="toggleTheme()" title="Dark / Light Mode">🌓</button>
-    </div>
-  </header>
-
   <div id="toast" class="toast"></div>
 
-  <!-- Main Content -->
-  <main class="container">
-
-    <!-- PAGE 1: POS HD BARCODE SCANNER & BILLING -->
-    <section id="page-pos" class="page active">
-      <div class="card">
-        <div class="scanner-wrap" id="scannerWrap" onclick="tapToFocus(event)">
-          <video id="scannerVideo" playsinline autoplay muted></video>
-          <div class="scan-frame"><div class="scan-laser"></div></div>
-          <div id="focusRing" class="focus-ring"></div>
-
-          <div class="cam-hud-top">
-            <span id="engineBadge" class="engine-badge">⏳ Loading HD...</span>
-            <div class="cam-hud-actions" onclick="event.stopPropagation()">
-              <button id="torchBtn" class="hud-btn" style="display:none;" onclick="toggleTorch()">🔦 Flash</button>
-              <button id="lensBtn" class="hud-btn" style="display:none;" onclick="switchCameraLens()">🔄 Lens</button>
-            </div>
-          </div>
-
-          <div id="scannerOverlay" class="scanner-overlay" onclick="event.stopPropagation()">
-            <div style="font-size:28px;">📷</div>
-            <div id="scannerMsg" style="font-weight:600;">HD 1D Barcode Scanner සූදානම් වෙමින්...</div>
-            <button class="btn btn-primary btn-sm" onclick="startScanner()">කැමරාව ඔන් කරන්න</button>
-          </div>
-        </div>
-
-        <!-- Hardware Zoom Bar (Fixes close-up blur!) -->
-        <div id="zoomBar" class="zoom-bar">
-          <span>🔍 Zoom</span>
-          <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1.8" oninput="onZoomChange(this.value)" />
-          <span id="zoomVal" class="zoom-val">1.8x</span>
-        </div>
-
-        <div class="scanner-controls">
-          <form class="input-row" onsubmit="handleManualBarcode(event)">
-            <input type="text" id="manualBarcode" placeholder="Barcode අංකය ටයිප් කරන්න / USB Gun..." autocomplete="off" />
-            <button type="submit" class="btn btn-primary">Add</button>
-          </form>
-          <button id="camToggleBtn" class="btn btn-ghost btn-sm" onclick="toggleScanner()">⏸️</button>
-        </div>
-
-        <!-- Quick Demo Test Chips -->
-        <div class="demo-bar">
-          <div class="demo-label">
-            <span>⚡ Demo Test (කැමරාව නැතුව ටෙස්ට් කරන්න):</span>
-            <span>Sample SL Items</span>
-          </div>
-          <div class="chip-row">
-            <button class="chip" onclick="onBarcodeDetected('4791001000011')">🍪 Munchee Biscuit (150)</button>
-            <button class="chip" onclick="onBarcodeDetected('4791001000028')">🥤 Sprite 1.5L (420)</button>
-            <button class="chip" onclick="onBarcodeDetected('4791001000035')">🧼 Sunlight 100g (145)</button>
-            <button class="chip" onclick="onBarcodeDetected('4791001000042')">🥛 Anchor 400g (1050)</button>
-            <button class="chip" onclick="onBarcodeDetected('4791001000059')">🍜 KoththuMee (160)</button>
-            <button class="chip new-test" onclick="onBarcodeDetected('479999' + Math.floor(100000 + Math.random()*899999))">➕ අලුත් Barcode ටෙස්ට්</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Current Bill Cart -->
-      <div class="card">
-        <div class="section-head">
-          <span class="section-title">🧾 වත්මන් බිල (<span id="cartCount">0</span>)</span>
-          <button class="btn btn-danger btn-sm" onclick="clearCart()">Clear</button>
-        </div>
-        <div id="cartList"></div>
-      </div>
-    </section>
-
-    <!-- PAGE 2: DAILY BUSINESS & NET PROFIT -->
-    <section id="page-reports" class="page">
-      <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-        <span style="font-weight:700;">📅 දිනය තෝරන්න:</span>
-        <input type="date" id="reportDate" style="max-width:170px;" onchange="renderReports()" />
-      </div>
-
-      <div class="stats-grid">
-        <div class="stat-card profit">
-          <div class="stat-title">💰 දවසේ ශුද්ධ ලාභය (Net Profit)</div>
-          <div class="stat-value" id="statProfit">Rs. 0.00</div>
-          <div class="stat-sub" id="statMargin">ලාභ ප්‍රතිශතය: 0%</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-title">📈 මුළු විකුණුම් (Sales)</div>
-          <div class="stat-value" id="statSales" style="font-size:19px;">Rs. 0</div>
-          <div class="stat-sub" id="statBillsCount">බිල් 0 කි</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-title">📦 බඩු වියදම (Cost)</div>
-          <div class="stat-value" id="statCost" style="font-size:19px;">Rs. 0</div>
-          <div class="stat-sub" id="statItemsSold">අයිටම් 0 ක්</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="section-head">
-          <span class="section-title">📋 අදාළ දින බිල් වාර්තා</span>
-        </div>
-        <div id="billsHistory"></div>
-      </div>
-    </section>
-
-    <!-- PAGE 3: PRODUCTS / INVENTORY -->
-    <section id="page-products" class="page">
-      <div class="card">
-        <div class="section-head">
-          <span class="section-title">📦 භාණ්ඩ ලැයිස්තුව (<span id="prodCount">0</span>)</span>
-          <button class="btn btn-primary btn-sm" onclick="openProductModal()">+ අලුත් අයිටම්</button>
-        </div>
-        <input type="text" id="prodSearch" placeholder="නම හෝ Barcode අංකයෙන් සොයන්න..." oninput="renderProducts()" style="margin-bottom:10px;" />
-        <div id="productsList"></div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Sticky Checkout Bar -->
-  <div id="checkoutBar" class="checkout-bar">
-    <div class="checkout-inner">
-      <div>
-        <div class="total-label">මුළු බිල (Total Bill)</div>
-        <div class="total-amount" id="grandTotal">Rs. 0.00</div>
-      </div>
-      <button class="btn btn-primary" style="padding:13px 24px; font-size:15px;" onclick="openCheckoutModal()">
-        ඊළඟ (Next) →
-      </button>
+  <!-- 0. BOOT LOADER -->
+  <div id="bootView" class="full-screen show">
+    <div style="text-align:center;">
+      <div class="spinner"></div>
+      <div style="font-weight:700;">UK Billing POS සූදානම් වෙමින්...</div>
     </div>
   </div>
 
-  <!-- Bottom Navigation -->
-  <nav class="bottom-nav">
-    <button class="nav-btn active" data-page="pos" onclick="switchPage('pos')">
-      <span class="ico">📷</span><span>බිල් (POS)</span>
-    </button>
-    <button class="nav-btn" data-page="reports" onclick="switchPage('reports')">
-      <span class="ico">📊</span><span>ආදායම & ලාභය</span>
-    </button>
-    <button class="nav-btn" data-page="products" onclick="switchPage('products')">
-      <span class="ico">📦</span><span>භාණ්ඩ</span>
-    </button>
-  </nav>
+  <!-- 1. SHOP LOGIN VIEW -->
+  <div id="loginView" class="full-screen">
+    <div class="auth-card">
+      <div class="brand" style="font-size:19px; margin-bottom:6px;">
+        <span class="brand-dot"></span>
+        <span>UK Billing POS</span>
+      </div>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:20px;">
+        ඔබට ලබාදුන් Username සහ Password යොදා ලොග් වෙන්න.
+      </p>
+
+      <form id="shopLoginForm">
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="loginUser" required placeholder="උදා: kamal01" autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPass" required placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width:100%; padding:13px; margin-top:4px;">
+          🔐 ලොග් වෙන්න (Login)
+        </button>
+      </form>
+      <div id="loginError" style="color:var(--red); font-size:12px; font-weight:700; margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <!-- 2. FIRST-TIME QR STAND ACTIVATION (AUTO-REGISTER STEP) -->
+  <div id="qrSetupView" class="full-screen">
+    <div class="auth-card" style="max-width:440px;">
+      <div class="brand" style="margin-bottom:6px;">
+        <span class="brand-dot"></span>
+        <span>Counter QR සක්‍රීය කිරීම</span>
+      </div>
+      <p id="qrSetupShopGreet" style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+        ඔබට ලබාදුන් Counter QR කාඩ්පත කැමරාවෙන් ස්කෑන් කරන්න — එවිට එය ඔබේ වෙළඳසැලට ස්වයංක්‍රීයව ලියාපදිංචි වේ.
+      </p>
+
+      <div class="scanner-wrap qr-mode" id="qrSetupWrap">
+        <video id="qrSetupVideo" class="cam-video" playsinline autoplay muted></video>
+        <div class="scan-frame"><div class="scan-laser"></div></div>
+        <div id="qrSetupOverlay" class="scanner-overlay">
+          <div style="font-size:28px;">🔲</div>
+          <div id="qrSetupMsg" style="font-weight:600; font-size:13px;">QR කාඩ්පත ස්කෑන් කිරීමට සූදානම්...</div>
+          <button class="btn btn-primary btn-sm" onclick="startQrLinkScanner()">කැමරාව ඔන් කරන්න</button>
+        </div>
+      </div>
+
+      <form onsubmit="handleManualQrRegister(event)" style="display:flex; gap:8px; margin-top:12px;">
+        <input type="text" id="manualQrCode" placeholder="හෝ QR ID (QP-XXXXXXXX) ටයිප් කරන්න..." />
+        <button type="submit" class="btn btn-primary btn-sm">Link</button>
+      </form>
+
+      <div style="display:flex; justify-content:space-between; margin-top:14px; gap:8px;">
+        <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="skipQrSetupForNow()">පසුව සම්බන්ධ කරන්න →</button>
+        <button class="btn btn-danger btn-sm" onclick="shopLogout()">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. MAIN POS APPLICATION SHELL -->
+  <div id="appShell">
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span id="hdrShopName" style="max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">UK POS</span>
+      </div>
+      <div class="top-actions">
+        <button id="qrStatusPill" class="pill-btn warn" onclick="openSettingsModal()">🔲 QR: --</button>
+        <button id="btBtn" class="pill-btn" onclick="connectBluetoothPrinter()">🖨️ <span id="btLabel">BT</span></button>
+        <button class="icon-btn" onclick="openSettingsModal()" title="Settings">⚙️</button>
+      </div>
+    </header>
+
+    <main class="container">
+
+      <!-- PAGE 1: POS HD BARCODE SCANNER & BILLING -->
+      <section id="page-pos" class="page active">
+        <div class="card">
+          <div class="scanner-wrap" id="scannerWrap" onclick="tapToFocus(event)">
+            <video id="scannerVideo" class="cam-video" playsinline autoplay muted></video>
+            <div class="scan-frame"><div class="scan-laser"></div></div>
+            <div id="focusRing" class="focus-ring"></div>
+
+            <div class="cam-hud-top">
+              <span id="engineBadge" class="engine-badge">⏳ HD Scanner...</span>
+              <div class="cam-hud-actions" onclick="event.stopPropagation()">
+                <button id="torchBtn" class="hud-btn" style="display:none;" onclick="toggleTorch()">🔦 Flash</button>
+                <button id="lensBtn" class="hud-btn" style="display:none;" onclick="switchCameraLens()">🔄 Lens</button>
+              </div>
+            </div>
+
+            <div id="scannerOverlay" class="scanner-overlay" onclick="event.stopPropagation()">
+              <div style="font-size:28px;">📷</div>
+              <div id="scannerMsg" style="font-weight:600;">HD 1D Barcode Scanner සූදානම් වෙමින්...</div>
+              <button class="btn btn-primary btn-sm" onclick="startPosScanner()">කැමරාව ඔන් කරන්න</button>
+            </div>
+          </div>
+
+          <div id="zoomBar" class="zoom-bar">
+            <span>🔍 Zoom</span>
+            <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1.8" oninput="onZoomChange(this.value)" />
+            <span id="zoomVal" class="zoom-val">1.8x</span>
+          </div>
+
+          <div class="scanner-controls">
+            <form class="input-row" onsubmit="handleManualBarcode(event)">
+              <input type="text" id="manualBarcode" placeholder="Barcode අංකය ටයිප් කරන්න / USB Gun..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary">Add</button>
+            </form>
+            <button id="camToggleBtn" class="btn btn-ghost btn-sm" onclick="togglePosScanner()">⏸️</button>
+          </div>
+        </div>
+
+        <!-- Current Bill Cart -->
+        <div class="card">
+          <div class="section-head">
+            <span class="section-title">🧾 වත්මන් බිල (<span id="cartCount">0</span>)</span>
+            <button class="btn btn-danger btn-sm" onclick="clearCart()">Clear</button>
+          </div>
+          <div id="cartList"></div>
+        </div>
+      </section>
+
+      <!-- PAGE 2: DAILY BUSINESS & NET PROFIT -->
+      <section id="page-reports" class="page">
+        <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+          <span style="font-weight:700;">📅 දිනය තෝරන්න:</span>
+          <input type="date" id="reportDate" style="max-width:170px;" onchange="loadDailyReports()" />
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card profit">
+            <div class="stat-title">💰 දවසේ ශුද්ධ ලාභය (Net Profit)</div>
+            <div class="stat-value" id="statProfit">Rs. 0.00</div>
+            <div class="stat-sub" id="statMargin">ලාභ ප්‍රතිශතය: 0%</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">📈 මුළු විකුණුම් (Sales)</div>
+            <div class="stat-value" id="statSales" style="font-size:18px;">Rs. 0</div>
+            <div class="stat-sub" id="statBillsCount">බිල් 0 කි</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">📦 බඩු වියදම (Cost)</div>
+            <div class="stat-value" id="statCost" style="font-size:18px;">Rs. 0</div>
+            <div class="stat-sub" id="statItemsSold">අයිටම් 0 ක්</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <span class="section-title">📋 අදාළ දින බිල් වාර්තා</span>
+            <button class="btn btn-ghost btn-sm" onclick="loadDailyReports()">🔄</button>
+          </div>
+          <div id="billsHistory"></div>
+        </div>
+      </section>
+
+      <!-- PAGE 3: PRODUCTS / INVENTORY -->
+      <section id="page-products" class="page">
+        <div class="card">
+          <div class="section-head">
+            <span class="section-title">📦 භාණ්ඩ ලැයිස්තුව (<span id="prodCount">0</span>)</span>
+            <button class="btn btn-primary btn-sm" onclick="openProductModal()">+ අලුත් අයිටම්</button>
+          </div>
+          <input type="text" id="prodSearch" placeholder="නම හෝ Barcode අංකයෙන් සොයන්න..." oninput="renderProducts()" style="margin-bottom:10px;" />
+          <div id="productsList"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Sticky Checkout Bar -->
+    <div id="checkoutBar" class="checkout-bar">
+      <div class="checkout-inner">
+        <div>
+          <div class="total-label">මුළු බිල (Total Bill)</div>
+          <div class="total-amount" id="grandTotal">Rs. 0.00</div>
+        </div>
+        <button class="btn btn-primary" style="padding:13px 24px; font-size:15px;" onclick="openCheckoutModal()">
+          ඊළඟ (Next) →
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-page="pos" onclick="switchPage('pos')">
+        <span class="ico">📷</span><span>බිල් (POS)</span>
+      </button>
+      <button class="nav-btn" data-page="reports" onclick="switchPage('reports')">
+        <span class="ico">📊</span><span>ආදායම & ලාභය</span>
+      </button>
+      <button class="nav-btn" data-page="products" onclick="switchPage('products')">
+        <span class="ico">📦</span><span>භාණ්ඩ</span>
+      </button>
+    </nav>
+  </div>
 
   <!-- MODAL 1: CHECKOUT & CASH BACK -->
   <div id="checkoutModal" class="modal-backdrop">
@@ -863,26 +640,41 @@
         <div class="amt" id="changeAmount">Rs. 0.00</div>
       </div>
 
-      <button class="btn btn-green" style="width:100%; padding:14px; font-size:15px;" onclick="completeSaleAndPrint()">
-        🖨️ ඊළඟ — බිල Save & ප්‍රින්ට් කරන්න
+      <button id="completeBtn" class="btn btn-green" style="width:100%; padding:14px; font-size:15px;" onclick="completeSale()">
+        ✅ ඊළඟ — බිල නිකුත් කරන්න
       </button>
     </div>
   </div>
 
-  <!-- MODAL 2: RECEIPT PREVIEW & PRINT -->
+  <!-- MODAL 2: RECEIPT, ONE-TIME COUNTER QR, QUICK SHARE PDF & BT PRINT -->
   <div id="receiptModal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-title">
-        <span>✅ බිල සාර්ථකයි!</span>
+        <span>✅ බිල Save වුණා!</span>
         <button class="icon-btn" onclick="finishReceipt()">✕</button>
       </div>
-      <div id="receiptPrintArea" class="receipt-paper"></div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <button class="btn btn-primary" onclick="printBluetoothCurrentBill()">🔵 BT Print</button>
-        <button class="btn btn-ghost" onclick="window.print()">🖨️ Normal Print</button>
+
+      <!-- One-Time Counter QR Status -->
+      <div id="qrLiveBox" class="qr-live-box" style="display:none;"></div>
+
+      <div style="display:grid; grid-template-columns:1fr; gap:8px; margin-bottom:10px;">
+        <button id="sendQrBtn" class="btn btn-primary" onclick="sendCurrentBillToCounterQR()">
+          🔲 QR Code එකට බිල යවන්න (One-Time Auto PDF)
+        </button>
+        <button id="cancelQrBtn" class="btn btn-danger btn-sm" style="display:none;" onclick="cancelActiveCounterQR()">
+          ✖️ QR එකේ බිල Cancel කරන්න
+        </button>
       </div>
-      <button class="btn btn-green" style="width:100%; margin-top:8px;" onclick="finishReceipt()">
-        ➕ අලුත් බිලක් පටන් ගන්න
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+        <button class="btn btn-ghost btn-sm" onclick="quickSharePDF()">⚡ Quick Share PDF</button>
+        <button class="btn btn-ghost btn-sm" onclick="printBluetoothCurrentBill()">🔵 BT Print</button>
+      </div>
+
+      <div id="receiptPrintArea" class="receipt-paper"></div>
+
+      <button class="btn btn-green" style="width:100%;" onclick="finishReceipt()">
+        ➕ ඊළඟ කස්ටමර් (අලුත් බිලක්)
       </button>
     </div>
   </div>
@@ -893,6 +685,9 @@
       <div class="modal-title">
         <span id="prodModalTitle">🆕 අලුත් අයිටම් එකක් ඇතුළත් කරන්න</span>
         <button class="icon-btn" onclick="closeModal('productModal')">✕</button>
+      </div>
+      <div id="masterHint" style="display:none; padding:8px 10px; border-radius:10px; background:var(--green-bg); color:var(--green); font-size:12px; font-weight:700; margin-bottom:10px;">
+        ✨ Master Database එකෙන් විස්තර Auto Fill වුණා — මිල තහවුරු කර Save කරන්න!
       </div>
       <form onsubmit="saveProduct(event)">
         <div class="form-group">
@@ -913,85 +708,124 @@
             <input type="number" step="0.01" id="pPrice" required placeholder="150" oninput="previewUnitProfit()" />
           </div>
         </div>
-        <div id="unitProfitPreview" style="font-size:12px; color:var(--green); font-weight:700; margin-bottom:12px;"></div>
+        <div id="unitProfitPreview" style="font-size:12px; font-weight:700; margin-bottom:12px;"></div>
         <input type="hidden" id="pAddToCartAfter" value="0" />
-        <button type="submit" class="btn btn-primary" style="width:100%;">💾 Save කරන්න</button>
+        <button type="submit" id="saveProdBtn" class="btn btn-primary" style="width:100%;">💾 Save කරන්න</button>
       </form>
     </div>
   </div>
 
-  <script>
-    /* =========================================================================
-       DATA LAYER (Firebase Firestore වලට පස්සේ කනෙක්ට් කරන්න ලේසි වෙන්න වෙන් කර ඇත)
-       ========================================================================= */
-    const DEFAULT_PRODUCTS = [
-      { barcode: "4791001000011", name: "Munchee Super Cream Cracker 190g", cost: 130, price: 150 },
-      { barcode: "4791001000028", name: "Sprite 1.5L Bottle", cost: 360, price: 420 },
-      { barcode: "4791001000035", name: "Sunlight Soap 100g", cost: 125, price: 145 },
-      { barcode: "4791001000042", name: "Anchor Full Cream Milk 400g", cost: 960, price: 1050 },
-      { barcode: "4791001000059", name: "Prima KottuMee Hot & Spicy", cost: 138, price: 160 },
-      { barcode: "4791001000066", name: "Coca-Cola 1.5L Bottle", cost: 360, price: 420 },
-      { barcode: "4791001000073", name: "Signal Toothpaste 120g", cost: 245, price: 290 },
-      { barcode: "4791001000080", name: "Maliban Gold Marie 80g", cost: 85, price: 100 }
-    ];
+  <!-- MODAL 4: SHOP SETTINGS & QR MANAGEMENT -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-title">
+        <span>⚙️ වෙළඳසැල් සැකසුම් (Settings)</span>
+        <button class="icon-btn" onclick="closeModal('settingsModal')">✕</button>
+      </div>
 
-    const DB = {
-      getProducts() {
-        const saved = localStorage.getItem("qpos_products");
-        if (!saved) {
-          localStorage.setItem("qpos_products", JSON.stringify(DEFAULT_PRODUCTS));
-          return [...DEFAULT_PRODUCTS];
-        }
-        return JSON.parse(saved);
-      },
-      saveProducts(list) { localStorage.setItem("qpos_products", JSON.stringify(list)); },
-      getBills() { return JSON.parse(localStorage.getItem("qpos_bills") || "[]"); },
-      saveBill(bill) {
-        const bills = this.getBills();
-        bills.unshift(bill);
-        localStorage.setItem("qpos_bills", JSON.stringify(bills));
-      }
+      <div class="card" style="background:var(--surface-2); box-shadow:none; margin-bottom:12px;">
+        <div style="font-size:12px; color:var(--muted);">සම්බන්ධ කර ඇති Counter QR කාඩ්පත</div>
+        <div id="setQrText" style="font-weight:800; font-size:16px; margin:4px 0 8px;">ලින්ක් කර නැත</div>
+        <button class="btn btn-primary btn-sm" onclick="openQrRelinkFlow()">🔲 Counter QR කාඩ්පත ස්කෑන් / සම්බන්ධ කරන්න</button>
+      </div>
+
+      <form onsubmit="saveShopProfile(event)">
+        <div class="form-group">
+          <label>වෙළඳසැලේ නම (බිලේ වැටෙන නම)</label>
+          <input type="text" id="setShopName" required />
+        </div>
+        <div class="form-group">
+          <label>ලිපිනය (Address)</label>
+          <input type="text" id="setShopAddr" />
+        </div>
+        <div class="form-group">
+          <label>දුරකථන අංකය (Phone)</label>
+          <input type="text" id="setShopPhone" />
+        </div>
+        <button type="submit" class="btn btn-green" style="width:100%; margin-bottom:10px;">💾 වෙළඳසැල් විස්තර Save කරන්න</button>
+      </form>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">🌓 Dark / Light</button>
+        <button class="btn btn-danger btn-sm" onclick="shopLogout()">🚪 Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
+      collection, doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot,
+      query, where, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const SHOP_EMAIL_DOMAIN = "@ukpos.lk";
+    const firebaseConfig = {
+      apiKey: "AIzaSyD5A5tJqbPyNFiT0lwhyQtKKRPpUhiUlOA",
+      authDomain: "uk-billng-system.firebaseapp.com",
+      projectId: "uk-billng-system",
+      storageBucket: "uk-billng-system.firebasestorage.app",
+      messagingSenderId: "270220303072",
+      appId: "1:270220303072:web:b472977d24e41b0891ce85",
+      measurementId: "G-JBXVQCRT8K"
     };
 
-    /* =========================================================================
-       APP & SCANNER STATE
-       ========================================================================= */
-    let products = DB.getProducts();
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    // Enable Offline-First Firestore persistence
+    let db;
+    try {
+      db = initializeFirestore(app, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+      });
+    } catch (e) {
+      db = getFirestore(app);
+    }
+
+    /* ================= STATE ================= */
+    let currentUser = null;
+    let shopProfile = null;
+    let products = [];
     let cart = [];
     let lastCompletedBill = null;
+    let unsubProducts = null;
+    let unsubQrLive = null;
 
-    // HD Camera & Dual-Engine Scanner State
-    let mediaStream = null;
-    let videoTrack = null;
-    let isScanning = false;
+    // Camera & Scanners
+    let posStream = null;
+    let posTrack = null;
+    let posScanning = false;
     let scannerPausedByModal = false;
-    let nativeDetector = null;
-    let scanTimer = null;
-    let zxingReader = null;
+    let posNativeDetector = null;
+    let posScanTimer = null;
+    let posZxingReader = null;
     let rearCameras = [];
     let currentCamIdx = 0;
     let torchOn = false;
-
     let lastScanCode = "";
     let lastScanTime = 0;
+
+    // QR Setup Scanner
+    let qrStream = null;
+    let qrTimer = null;
+    let qrZxing = null;
+    let qrProcessing = false;
 
     // Bluetooth Printer
     let btDevice = null;
     let btCharacteristic = null;
 
-    /* =========================================================================
-       AUDIO BEEP & TOAST
-       ========================================================================= */
+    /* ================= AUDIO & TOAST ================= */
     function playBeep(freq = 1350, duration = 0.08) {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.value = freq;
-        gain.gain.value = 0.14;
-        osc.connect(gain);
-        gain.connect(ctx.destination);
+        osc.type = "sine"; osc.frequency.value = freq; gain.gain.value = 0.14;
+        osc.connect(gain); gain.connect(ctx.destination);
         osc.start();
         setTimeout(() => { osc.stop(); ctx.close(); }, duration * 1000);
       } catch (e) {}
@@ -1001,22 +835,280 @@
       const t = document.getElementById("toast");
       t.textContent = msg;
       t.classList.add("show");
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => t.classList.remove("show"), 2300);
+      clearTimeout(window._toastT);
+      window._toastT = setTimeout(() => t.classList.remove("show"), 2500);
     }
 
-    /* =========================================================================
-       HD 1080p CAMERA + DUAL-ENGINE 1D BARCODE SCANNER (FIXES BLUR!)
-       ========================================================================= */
-    async function initNativeDetector() {
+    function showScreen(name) {
+      document.getElementById("bootView").classList.toggle("show", name === "boot");
+      document.getElementById("loginView").classList.toggle("show", name === "login");
+      document.getElementById("qrSetupView").classList.toggle("show", name === "qrSetup");
+      document.getElementById("appShell").classList.toggle("show", name === "app");
+    }
+
+    /* ================= AUTH & ONBOARDING FLOW ================= */
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        cleanupListeners();
+        stopPosScanner(false);
+        stopQrLinkScanner();
+        currentUser = null;
+        shopProfile = null;
+        showScreen("login");
+        return;
+      }
+
+      currentUser = user;
+      try {
+        const snap = await getDoc(doc(db, "shops", user.uid));
+        if (!snap.exists()) {
+          await signOut(auth);
+          document.getElementById("loginError").textContent = "⚠️ මෙම ගිණුම වෙළඳසැලක් ලෙස ලියාපදිංචි කර නැත.";
+          showScreen("login");
+          return;
+        }
+
+        shopProfile = snap.data();
+        if (shopProfile.active === false) {
+          await signOut(auth);
+          document.getElementById("loginError").textContent = "🚫 ඔබේ වෙළඳසැල් ගිණුම තාවකාලිකව අවහිර කර ඇත. Admin අමතන්න.";
+          showScreen("login");
+          return;
+        }
+
+        updateShopHeaderUI();
+
+        // STEP 2 OF ONBOARDING: If no Counter QR linked yet, open QR Activation Scanner!
+        if (!shopProfile.linkedQrId) {
+          document.getElementById("qrSetupShopGreet").innerHTML =
+            `<strong>${escapeHtml(shopProfile.shopName)}</strong> සාදරයෙන් පිළිගනිමු!<br>දැන් ඔබට ලබාදුන් Counter QR කාඩ්පත ස්කෑන් කර ඔබේ වෙළඳසැලට ස්වයංක්‍රීයව ලියාපදිංචි කරන්න.`;
+          showScreen("qrSetup");
+          startQrLinkScanner();
+        } else {
+          enterMainPosApp();
+        }
+      } catch (err) {
+        console.error(err);
+        showToast("⚠️ දත්ත ලබාගැනීමේ දෝෂයක්. ඉන්ටර්නෙට් චෙක් කරන්න.");
+      }
+    });
+
+    document.getElementById("shopLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("loginError");
+      const btn = document.getElementById("loginSubmitBtn");
+      errEl.textContent = "";
+
+      const rawUser = document.getElementById("loginUser").value.trim().toLowerCase();
+      const password = document.getElementById("loginPass").value;
+      const email = rawUser.includes("@") ? rawUser : rawUser + SHOP_EMAIL_DOMAIN;
+
+      btn.disabled = true;
+      btn.textContent = "⏳ පරීක්ෂා කරමින්...";
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        errEl.textContent = "❌ Username හෝ Password වැරදියි.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔐 ලොග් වෙන්න (Login)";
+      }
+    });
+
+    window.shopLogout = async () => {
+      cleanupListeners();
+      await stopPosScanner(false);
+      stopQrLinkScanner();
+      closeModal("settingsModal");
+      await signOut(auth);
+    };
+
+    function cleanupListeners() {
+      if (unsubProducts) { unsubProducts(); unsubProducts = null; }
+      if (unsubQrLive) { unsubQrLive(); unsubQrLive = null; }
+    }
+
+    function updateShopHeaderUI() {
+      document.getElementById("hdrShopName").textContent = shopProfile.shopName || "UK POS";
+      const pill = document.getElementById("qrStatusPill");
+      if (shopProfile.linkedQrId) {
+        pill.className = "pill-btn connected";
+        pill.textContent = `🔲 ${shopProfile.linkedQrId}`;
+      } else {
+        pill.className = "pill-btn warn";
+        pill.textContent = "🔲 QR නැත";
+      }
+    }
+
+    function enterMainPosApp() {
+      stopQrLinkScanner();
+      showScreen("app");
+      updateShopHeaderUI();
+      subscribeShopProducts();
+      renderCart();
+      loadDailyReports();
+      startPosScanner();
+    }
+
+    window.skipQrSetupForNow = () => enterMainPosApp();
+
+    /* ================= STEP 2: COUNTER QR SCANNER & AUTO-REGISTER ================= */
+    function extractQrId(raw) {
+      const str = String(raw || "").trim();
+      try {
+        if (str.startsWith("http://") || str.startsWith("https://")) {
+          const u = new URL(str);
+          const q = u.searchParams.get("qr");
+          if (q) return q.trim();
+        }
+      } catch (e) {}
+      const match = str.match(/[?&]qr=([A-Za-z0-9_-]+)/i);
+      if (match) return match[1];
+      return str.replace(/[^A-Za-z0-9_-]/g, "");
+    }
+
+    async function registerScannedCounterQr(rawText) {
+      if (qrProcessing || !currentUser || !shopProfile) return;
+      const qrId = extractQrId(rawText);
+      if (!qrId || qrId.length < 4) {
+        showToast("⚠️ වලංගු Counter QR කේතයක් නොවේ.");
+        return;
+      }
+
+      qrProcessing = true;
+      playBeep(1500, 0.1);
+      showToast(`🔗 ${qrId} ලියාපදිංචි කරමින්...`);
+
+      try {
+        const qrRef = doc(db, "qr_stands", qrId);
+        const snap = await getDoc(qrRef);
+
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data.shopId && data.shopId !== currentUser.uid) {
+            showToast("❌ මෙම QR කාඩ්පත දැනටමත් වෙනත් කඩයකට ලියාපදිංචි කර ඇත!");
+            qrProcessing = false;
+            return;
+          }
+          if (!data.shopId) {
+            await updateDoc(qrRef, {
+              shopId: currentUser.uid,
+              shopName: shopProfile.shopName,
+              billStatus: "empty",
+              liveBill: null,
+              linkedAt: serverTimestamp()
+            });
+          }
+        } else {
+          // If valid QR card wasn't pre-created, create & link under rules
+          await setDoc(qrRef, {
+            qrId,
+            shopId: currentUser.uid,
+            shopName: shopProfile.shopName,
+            billStatus: "empty",
+            liveBill: null,
+            linkedAt: serverTimestamp()
+          });
+        }
+
+        // Save linkedQrId on shop profile
+        await updateDoc(doc(db, "shops", currentUser.uid), { linkedQrId: qrId });
+        shopProfile.linkedQrId = qrId;
+
+        playBeep(1750, 0.14);
+        showToast(`✅ ${qrId} ඔබේ වෙළඳසැලට සාර්ථකව සම්බන්ධ වුණා!`);
+        qrProcessing = false;
+        enterMainPosApp();
+      } catch (err) {
+        console.error(err);
+        showToast("❌ QR සම්බන්ධ කිරීමට නොහැකි වුණා: " + err.message);
+        qrProcessing = false;
+      }
+    }
+
+    window.handleManualQrRegister = (e) => {
+      e.preventDefault();
+      const val = document.getElementById("manualQrCode").value.trim();
+      if (val) registerScannedCounterQr(val);
+    };
+
+    async function startQrLinkScanner() {
+      stopQrLinkScanner();
+      const overlay = document.getElementById("qrSetupOverlay");
+      const msg = document.getElementById("qrSetupMsg");
+      const wrap = document.getElementById("qrSetupWrap");
+      const video = document.getElementById("qrSetupVideo");
+
+      try {
+        qrStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        video.srcObject = qrStream;
+        await video.play();
+        overlay.classList.add("hidden");
+        wrap.classList.add("scanning");
+
+        if ("BarcodeDetector" in window) {
+          try {
+            const det = new window.BarcodeDetector({ formats: ["qr_code"] });
+            qrTimer = setInterval(async () => {
+              if (qrProcessing || video.readyState < 2) return;
+              try {
+                const res = await det.detect(video);
+                if (res && res.length > 0 && res[0].rawValue) {
+                  registerScannedCounterQr(res[0].rawValue);
+                }
+              } catch (e) {}
+            }, 180);
+            return;
+          } catch (e) {}
+        }
+
+        // ZXing QR Fallback
+        if (typeof ZXing !== "undefined") {
+          const hints = new Map();
+          hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.QR_CODE]);
+          qrZxing = new ZXing.BrowserMultiFormatReader(hints, 200);
+          qrZxing.decodeFromStream(qrStream, video, (result) => {
+            if (result && !qrProcessing) registerScannedCounterQr(result.getText());
+          });
+        }
+      } catch (err) {
+        overlay.classList.remove("hidden");
+        msg.textContent = "කැමරාවට අවසර නැත — පහළින් QR ID එක ටයිප් කර Link කරන්න.";
+      }
+    }
+    window.startQrLinkScanner = startQrLinkScanner;
+
+    function stopQrLinkScanner() {
+      clearInterval(qrTimer); qrTimer = null;
+      if (qrZxing) { try { qrZxing.reset(); } catch (e) {} qrZxing = null; }
+      if (qrStream) { qrStream.getTracks().forEach(t => t.stop()); qrStream = null; }
+      const v = document.getElementById("qrSetupVideo");
+      if (v) v.srcObject = null;
+      document.getElementById("qrSetupWrap").classList.remove("scanning");
+    }
+
+    /* ================= REAL-TIME SHOP PRODUCTS SYNC ================= */
+    function subscribeShopProducts() {
+      if (unsubProducts) unsubProducts();
+      unsubProducts = onSnapshot(collection(db, "shops", currentUser.uid, "products"), (snap) => {
+        products = [];
+        snap.forEach(d => products.push({ barcode: d.id, ...d.data() }));
+        products.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+        renderProducts();
+      });
+    }
+
+    /* ================= HD 1080p 1D BARCODE SCANNER (POS) ================= */
+    async function initPosNativeDetector() {
       if (!("BarcodeDetector" in window)) return null;
       try {
         const supported = await window.BarcodeDetector.getSupportedFormats();
         const wanted = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"];
         const available = wanted.filter(f => supported.includes(f));
-        if (available.includes("ean_13")) {
-          return new window.BarcodeDetector({ formats: available });
-        }
+        if (available.includes("ean_13")) return new window.BarcodeDetector({ formats: available });
       } catch (e) {}
       return null;
     }
@@ -1025,10 +1117,8 @@
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const cams = devices.filter(d => d.kind === "videoinput");
-        // Prefer rear cameras; if labels unavailable, keep all
         const backs = cams.filter(c => !/front|user|selfie/i.test(c.label));
         rearCameras = backs.length > 0 ? backs : cams;
-
         const lensBtn = document.getElementById("lensBtn");
         if (rearCameras.length > 1) {
           lensBtn.style.display = "inline-block";
@@ -1039,55 +1129,48 @@
       } catch (e) {}
     }
 
-    async function startScanner(specificDeviceId = null) {
+    async function startPosScanner(specificDeviceId = null) {
       const overlay = document.getElementById("scannerOverlay");
       const msg = document.getElementById("scannerMsg");
       const wrap = document.getElementById("scannerWrap");
       const video = document.getElementById("scannerVideo");
       const badge = document.getElementById("engineBadge");
 
-      await stopScanner(false);
+      await stopPosScanner(false);
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         overlay.classList.remove("hidden");
-        msg.innerHTML = "කැමරාව වැඩ කිරීමට HTTPS (GitHub Pages) අවශ්‍යයි.<br><small>පහළ Demo බොත්තම් වලින් දැන් ටෙස්ට් කරන්න.</small>";
+        msg.textContent = "කැමරාව වැඩ කිරීමට HTTPS අවශ්‍යයි.";
         return;
       }
 
-      const savedDeviceId = specificDeviceId || localStorage.getItem("qpos_best_cam_id");
-
-      const videoConstraints = {
+      const savedId = specificDeviceId || localStorage.getItem("ukpos_best_cam_id");
+      const constraints = {
         width: { ideal: 1920, min: 1280 },
         height: { ideal: 1080, min: 720 },
         focusMode: { ideal: "continuous" }
       };
-
-      if (savedDeviceId) {
-        videoConstraints.deviceId = { exact: savedDeviceId };
-      } else {
-        videoConstraints.facingMode = { ideal: "environment" };
-      }
+      if (savedId) constraints.deviceId = { exact: savedId };
+      else constraints.facingMode = { ideal: "environment" };
 
       try {
         try {
-          mediaStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+          posStream = await navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
         } catch (firstErr) {
-          // Fallback if saved deviceId no longer exists or exact 1080p rejected
-          localStorage.removeItem("qpos_best_cam_id");
-          mediaStream = await navigator.mediaDevices.getUserMedia({
+          localStorage.removeItem("ukpos_best_cam_id");
+          posStream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
             audio: false
           });
         }
 
-        video.srcObject = mediaStream;
+        video.srcObject = posStream;
         await video.play();
 
-        videoTrack = mediaStream.getVideoTracks()[0];
+        posTrack = posStream.getVideoTracks()[0];
         await loadRearCameras();
 
-        // Match currentCamIdx to active track
-        const activeId = videoTrack.getSettings().deviceId;
+        const activeId = posTrack.getSettings().deviceId;
         const foundIdx = rearCameras.findIndex(c => c.deviceId === activeId);
         if (foundIdx >= 0) {
           currentCamIdx = foundIdx;
@@ -1096,41 +1179,42 @@
           }
         }
 
-        // Configure Autofocus, Auto-Zoom (fixes close-up blur), and Torch
-        await setupCameraCapabilities(videoTrack);
+        await setupCameraCapabilities(posTrack);
 
-        isScanning = true;
+        posScanning = true;
         overlay.classList.add("hidden");
         wrap.classList.add("scanning");
         document.getElementById("camToggleBtn").textContent = "⏸️";
 
-        // Pick best barcode engine
-        nativeDetector = await initNativeDetector();
-        if (nativeDetector) {
-          const settings = videoTrack.getSettings();
-          badge.textContent = `⚡ Native HD (${settings.width || ""}×${settings.height || ""})`;
-          startNativeScanLoop(video);
+        posNativeDetector = await initPosNativeDetector();
+        if (posNativeDetector) {
+          const s = posTrack.getSettings();
+          badge.textContent = `⚡ Native HD (${s.width || ""}×${s.height || ""})`;
+          clearInterval(posScanTimer);
+          posScanTimer = setInterval(async () => {
+            if (!posScanning || scannerPausedByModal || video.readyState < 2) return;
+            try {
+              const res = await posNativeDetector.detect(video);
+              if (res && res.length > 0 && res[0].rawValue) onBarcodeDetected(res[0].rawValue);
+            } catch (e) {}
+          }, 110);
         } else {
           badge.textContent = "🔍 ZXing HD Engine";
-          startZxingFallback(mediaStream, video);
+          startZxingPosFallback(posStream, video);
         }
-
       } catch (err) {
         overlay.classList.remove("hidden");
-        msg.innerHTML = "කැමරාවට අවසර දී නැත හෝ HTTPS අවශ්‍යයි.<br><small style='opacity:0.75;'>Browser Settings වලින් Camera Permission Allow කරන්න.</small>";
+        msg.textContent = "කැමරාවට අවසර දී නැත. Browser Settings වලින් Allow කරන්න.";
       }
     }
+    window.startPosScanner = startPosScanner;
 
     async function setupCameraCapabilities(track) {
       const caps = track.getCapabilities ? track.getCapabilities() : {};
       const advanced = [];
 
-      // 1. Force Continuous Autofocus
-      if (caps.focusMode && caps.focusMode.includes("continuous")) {
-        advanced.push({ focusMode: "continuous" });
-      }
+      if (caps.focusMode && caps.focusMode.includes("continuous")) advanced.push({ focusMode: "continuous" });
 
-      // 2. Setup Hardware Zoom Slider & Auto 1.8x Zoom (Prevents close-up blur!)
       const zoomBar = document.getElementById("zoomBar");
       const slider = document.getElementById("zoomSlider");
       const zoomVal = document.getElementById("zoomVal");
@@ -1140,7 +1224,6 @@
         slider.min = caps.zoom.min;
         slider.max = Math.min(caps.zoom.max, 5);
         slider.step = caps.zoom.step || 0.1;
-
         const idealZoom = Math.min(slider.max, Math.max(caps.zoom.min, 1.8));
         slider.value = idealZoom;
         zoomVal.textContent = Number(idealZoom).toFixed(1) + "x";
@@ -1149,7 +1232,6 @@
         zoomBar.classList.remove("visible");
       }
 
-      // 3. Setup Flashlight (Torch) Button
       const torchBtn = document.getElementById("torchBtn");
       torchOn = false;
       torchBtn.classList.remove("on");
@@ -1160,38 +1242,33 @@
       }
     }
 
-    async function onZoomChange(val) {
+    window.onZoomChange = async (val) => {
       const num = parseFloat(val);
       document.getElementById("zoomVal").textContent = num.toFixed(1) + "x";
-      if (!videoTrack) return;
-      try {
-        await videoTrack.applyConstraints({ advanced: [{ zoom: num }] });
-      } catch (e) {}
-    }
+      if (!posTrack) return;
+      try { await posTrack.applyConstraints({ advanced: [{ zoom: num }] }); } catch (e) {}
+    };
 
-    async function toggleTorch() {
-      if (!videoTrack) return;
+    window.toggleTorch = async () => {
+      if (!posTrack) return;
       torchOn = !torchOn;
       try {
-        await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+        await posTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
         document.getElementById("torchBtn").classList.toggle("on", torchOn);
-      } catch (e) {
-        torchOn = false;
-        showToast("⚠️ Flash ඔන් කරන්න බැරි වුණා.");
-      }
-    }
+      } catch (e) { torchOn = false; }
+    };
 
-    async function switchCameraLens() {
+    window.switchCameraLens = async () => {
       if (rearCameras.length < 2) return;
       currentCamIdx = (currentCamIdx + 1) % rearCameras.length;
-      const nextCam = rearCameras[currentCamIdx];
-      localStorage.setItem("qpos_best_cam_id", nextCam.deviceId);
+      const next = rearCameras[currentCamIdx];
+      localStorage.setItem("ukpos_best_cam_id", next.deviceId);
       showToast(`🔄 Lens ${currentCamIdx + 1} වෙත මාරු වෙමින්...`);
-      await startScanner(nextCam.deviceId);
-    }
+      await startPosScanner(next.deviceId);
+    };
 
-    async function tapToFocus(event) {
-      if (!isScanning || !videoTrack) return;
+    window.tapToFocus = async (event) => {
+      if (!posScanning || !posTrack) return;
       const wrap = document.getElementById("scannerWrap");
       const rect = wrap.getBoundingClientRect();
       const ring = document.getElementById("focusRing");
@@ -1199,81 +1276,38 @@
       ring.style.top = (event.clientY - rect.top) + "px";
       ring.classList.add("active");
       setTimeout(() => ring.classList.remove("active"), 550);
-
       try {
-        const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
-        if (caps.focusMode) {
-          if (caps.focusMode.includes("single-shot")) {
-            await videoTrack.applyConstraints({ advanced: [{ focusMode: "single-shot" }] });
-            setTimeout(async () => {
-              if (videoTrack && caps.focusMode.includes("continuous")) {
-                try { await videoTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) {}
-              }
-            }, 600);
-          } else if (caps.focusMode.includes("continuous")) {
-            await videoTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
-          }
+        const caps = posTrack.getCapabilities ? posTrack.getCapabilities() : {};
+        if (caps.focusMode && caps.focusMode.includes("continuous")) {
+          await posTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
         }
       } catch (e) {}
-    }
+    };
 
-    function startNativeScanLoop(video) {
-      clearInterval(scanTimer);
-      scanTimer = setInterval(async () => {
-        if (!isScanning || scannerPausedByModal || video.readyState < 2) return;
-        try {
-          const barcodes = await nativeDetector.detect(video);
-          if (barcodes && barcodes.length > 0) {
-            const raw = barcodes[0].rawValue;
-            if (raw) onBarcodeDetected(raw);
-          }
-        } catch (e) {}
-      }, 110);
-    }
-
-    function startZxingFallback(stream, video) {
+    function startZxingPosFallback(stream, video) {
       if (typeof ZXing === "undefined") return;
       try {
         const hints = new Map();
         hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
-          ZXing.BarcodeFormat.EAN_13,
-          ZXing.BarcodeFormat.EAN_8,
-          ZXing.BarcodeFormat.UPC_A,
-          ZXing.BarcodeFormat.UPC_E,
-          ZXing.BarcodeFormat.CODE_128,
-          ZXing.BarcodeFormat.CODE_39,
-          ZXing.BarcodeFormat.ITF
+          ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8,
+          ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E,
+          ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39, ZXing.BarcodeFormat.ITF
         ]);
         hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-
-        zxingReader = new ZXing.BrowserMultiFormatReader(hints, 150);
-        zxingReader.decodeFromStream(stream, video, (result) => {
-          if (result && !scannerPausedByModal && isScanning) {
-            onBarcodeDetected(result.getText());
-          }
+        posZxingReader = new ZXing.BrowserMultiFormatReader(hints, 150);
+        posZxingReader.decodeFromStream(stream, video, (result) => {
+          if (result && !scannerPausedByModal && posScanning) onBarcodeDetected(result.getText());
         });
       } catch (e) {}
     }
 
-    async function stopScanner(showOverlayMsg = true) {
-      isScanning = false;
-      clearInterval(scanTimer);
-      scanTimer = null;
-
-      if (zxingReader) {
-        try { zxingReader.reset(); } catch (e) {}
-        zxingReader = null;
-      }
-
-      if (mediaStream) {
-        mediaStream.getTracks().forEach(t => t.stop());
-        mediaStream = null;
-        videoTrack = null;
-      }
-
-      const video = document.getElementById("scannerVideo");
-      if (video) video.srcObject = null;
-
+    async function stopPosScanner(showOverlayMsg = true) {
+      posScanning = false;
+      clearInterval(posScanTimer); posScanTimer = null;
+      if (posZxingReader) { try { posZxingReader.reset(); } catch (e) {} posZxingReader = null; }
+      if (posStream) { posStream.getTracks().forEach(t => t.stop()); posStream = null; posTrack = null; }
+      const v = document.getElementById("scannerVideo");
+      if (v) v.srcObject = null;
       document.getElementById("scannerWrap").classList.remove("scanning");
       if (showOverlayMsg) {
         document.getElementById("scannerOverlay").classList.remove("hidden");
@@ -1282,15 +1316,13 @@
       }
     }
 
-    function toggleScanner() {
-      if (isScanning) stopScanner(true);
-      else startScanner();
-    }
+    window.togglePosScanner = () => {
+      if (posScanning) stopPosScanner(true);
+      else startPosScanner();
+    };
 
-    /* =========================================================================
-       BARCODE HANDLING & CART LOGIC
-       ========================================================================= */
-    function onBarcodeDetected(rawCode) {
+    /* ================= BARCODE DETECTION + MASTER DB LOOKUP ================= */
+    async function onBarcodeDetected(rawCode) {
       const code = String(rawCode).trim();
       if (!code) return;
 
@@ -1299,26 +1331,35 @@
       lastScanCode = code;
       lastScanTime = now;
 
-      // Green visual scan feedback
       const wrap = document.getElementById("scannerWrap");
       wrap.classList.add("scan-flash");
-      setTimeout(() => wrap.classList.remove("scan-flash"), 280);
+      setTimeout(() => wrap.classList.remove("scan-flash"), 260);
 
+      // 1. Check Shop's own Products
       const product = products.find(p => p.barcode === code);
       if (product) {
         playBeep(1400, 0.08);
         if (navigator.vibrate) navigator.vibrate(45);
         addToCart(product);
         showToast(`✅ ${product.name} (+1)`);
-      } else {
-        playBeep(480, 0.18);
-        if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
-        openProductModal(code, true);
-        showToast(`🆕 නව Barcode එකක්: ${code}`);
+        return;
       }
+
+      // 2. Unknown in shop -> Check Admin Master Barcode DB before opening Add Modal
+      playBeep(500, 0.16);
+      if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
+
+      let masterData = null;
+      try {
+        const mSnap = await getDoc(doc(db, "master_barcodes", code));
+        if (mSnap.exists()) masterData = mSnap.data();
+      } catch (e) {}
+
+      openProductModal(code, true, masterData);
+      showToast(masterData ? `✨ Master DB: ${masterData.name}` : `🆕 නව Barcode: ${code}`);
     }
 
-    function handleManualBarcode(e) {
+    window.handleManualBarcode = (e) => {
       e.preventDefault();
       const input = document.getElementById("manualBarcode");
       const val = input.value.trim();
@@ -1327,8 +1368,9 @@
       onBarcodeDetected(val);
       input.value = "";
       input.focus();
-    }
+    };
 
+    /* ================= CART LOGIC ================= */
     function addToCart(product) {
       const existing = cart.find(c => c.barcode === product.barcode);
       if (existing) existing.qty += 1;
@@ -1336,37 +1378,35 @@
         cart.push({
           barcode: product.barcode,
           name: product.name,
-          cost: Number(product.cost),
-          price: Number(product.price),
+          cost: Number(product.cost) || 0,
+          price: Number(product.price) || 0,
           qty: 1
         });
       }
       renderCart();
     }
 
-    function updateQty(barcode, delta) {
+    window.updateQty = (barcode, delta) => {
       const item = cart.find(c => c.barcode === barcode);
       if (!item) return;
       item.qty += delta;
       if (item.qty <= 0) cart = cart.filter(c => c.barcode !== barcode);
       renderCart();
-    }
+    };
 
-    function removeFromCart(barcode) {
+    window.removeFromCart = (barcode) => {
       cart = cart.filter(c => c.barcode !== barcode);
       renderCart();
-    }
+    };
 
-    function clearCart() {
+    window.clearCart = () => {
       if (cart.length === 0) return;
       cart = [];
       renderCart();
       showToast("බිල Clear කළා");
-    }
+    };
 
-    function getCartTotal() {
-      return cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-    }
+    function getCartTotal() { return cart.reduce((s, i) => s + i.price * i.qty, 0); }
 
     function renderCart() {
       const list = document.getElementById("cartList");
@@ -1386,44 +1426,32 @@
             <div class="item-sub">Rs. ${item.price.toFixed(2)} × ${item.qty}</div>
           </div>
           <div class="qty-box">
-            <button class="qty-btn" onclick="updateQty('${item.barcode}', -1)">−</button>
+            <button class="qty-btn" onclick="updateQty('${escapeAttr(item.barcode)}', -1)">−</button>
             <span class="qty-val">${item.qty}</span>
-            <button class="qty-btn" onclick="updateQty('${item.barcode}', 1)">+</button>
+            <button class="qty-btn" onclick="updateQty('${escapeAttr(item.barcode)}', 1)">+</button>
           </div>
           <div class="item-total">
             <strong>${formatRs(item.price * item.qty)}</strong>
-            <button class="del-link" onclick="removeFromCart('${item.barcode}')">ඉවත් කරන්න</button>
+            <button class="del-link" onclick="removeFromCart('${escapeAttr(item.barcode)}')">ඉවත් කරන්න</button>
           </div>
         </div>
       `).join("");
     }
 
-    /* =========================================================================
-       CHECKOUT, CASH BACK & COMPLETE SALE
-       ========================================================================= */
-    function openCheckoutModal() {
-      if (cart.length === 0) {
-        showToast("⚠️ මුලින්ම බඩු ස්කෑන් කරන්න");
-        return;
-      }
+    /* ================= CHECKOUT, CASH BACK & FIRESTORE BILL SAVE ================= */
+    window.openCheckoutModal = () => {
+      if (cart.length === 0) { showToast("⚠️ මුලින්ම බඩු ස්කෑන් කරන්න"); return; }
       scannerPausedByModal = true;
       document.getElementById("chkTotal").textContent = formatRs(getCartTotal());
       const input = document.getElementById("cashInput");
       input.value = "";
       calculateChange();
       document.getElementById("checkoutModal").classList.add("open");
-      setTimeout(() => input.focus(), 150);
-    }
+      setTimeout(() => input.focus(), 140);
+    };
 
-    function setExactCash() {
-      document.getElementById("cashInput").value = getCartTotal();
-      calculateChange();
-    }
-
-    function setCash(val) {
-      document.getElementById("cashInput").value = val;
-      calculateChange();
-    }
+    window.setExactCash = () => { document.getElementById("cashInput").value = getCartTotal(); calculateChange(); };
+    window.setCash = (v) => { document.getElementById("cashInput").value = v; calculateChange(); };
 
     function calculateChange() {
       const total = getCartTotal();
@@ -1447,24 +1475,30 @@
         amt.textContent = formatRs(diff);
       }
     }
+    window.calculateChange = calculateChange;
 
-    function completeSaleAndPrint() {
+    window.completeSale = async () => {
       const total = getCartTotal();
-      const cashInputVal = parseFloat(document.getElementById("cashInput").value);
-      const cashReceived = isNaN(cashInputVal) ? total : cashInputVal;
+      const cashVal = parseFloat(document.getElementById("cashInput").value);
+      const cashReceived = isNaN(cashVal) ? total : cashVal;
 
       if (cashReceived < total) {
         showToast("⚠️ දුන් මුදල මුළු බිලට වඩා අඩුයි!");
         return;
       }
 
+      const btn = document.getElementById("completeBtn");
+      btn.disabled = true;
+      btn.textContent = "⏳ Save වෙමින්...";
+
       const totalCost = cart.reduce((s, i) => s + i.cost * i.qty, 0);
       const netProfit = total - totalCost;
       const change = cashReceived - total;
-
       const now = new Date();
+      const billId = "B" + String(now.getTime()).slice(-6);
+
       const bill = {
-        id: "B" + String(now.getTime()).slice(-6),
+        id: billId,
         date: getTodayISO(now),
         time: now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
         items: JSON.parse(JSON.stringify(cart)),
@@ -1472,59 +1506,192 @@
         totalCost,
         netProfit,
         cashReceived,
-        change
+        change,
+        createdAt: serverTimestamp()
       };
 
-      DB.saveBill(bill);
-      lastCompletedBill = bill;
-      playBeep(1650, 0.12);
+      try {
+        // Save full bill (including cost & netProfit) privately inside shop's Firestore
+        await setDoc(doc(db, "shops", currentUser.uid, "bills", billId), bill);
+        lastCompletedBill = bill;
+        playBeep(1650, 0.12);
 
-      document.getElementById("checkoutModal").classList.remove("open");
-      renderReceiptModal(bill);
+        document.getElementById("checkoutModal").classList.remove("open");
+        renderReceiptModal(bill);
 
-      if (btCharacteristic) printBluetoothCurrentBill();
-    }
+        if (btCharacteristic) printBluetoothCurrentBill();
+      } catch (err) {
+        console.error(err);
+        showToast("❌ බිල Save කිරීමට නොහැකි වුණා.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✅ ඊළඟ — බිල නිකුත් කරන්න";
+      }
+    };
 
     function renderReceiptModal(bill) {
       scannerPausedByModal = true;
-      const html = `
+      if (unsubQrLive) { unsubQrLive(); unsubQrLive = null; }
+
+      const qrBox = document.getElementById("qrLiveBox");
+      qrBox.style.display = "none";
+      document.getElementById("cancelQrBtn").style.display = "none";
+      document.getElementById("sendQrBtn").disabled = false;
+      document.getElementById("sendQrBtn").textContent = "🔲 QR Code එකට බිල යවන්න (One-Time Auto PDF)";
+
+      document.getElementById("receiptPrintArea").innerHTML = `
         <div class="receipt-center">
-          <strong style="font-size:15px;">QUICKPOS RETAIL SHOP</strong><br>
-          Sri Lanka<br>
+          <strong style="font-size:15px;">${escapeHtml(shopProfile.shopName || "RETAIL SHOP")}</strong><br>
+          ${shopProfile.address ? `${escapeHtml(shopProfile.address)}<br>` : ""}
+          ${shopProfile.phone ? `Tel: ${escapeHtml(shopProfile.phone)}<br>` : ""}
           Bill: #${bill.id} | ${bill.date} ${bill.time}
         </div>
         <div class="receipt-line"></div>
         ${bill.items.map(i => `
-          <div>${escapeHtml(i.name)}</div>
+          <div><strong>${escapeHtml(i.name)}</strong></div>
           <div class="receipt-row">
-            <span>${i.qty} x ${i.price.toFixed(2)}</span>
+            <span>${i.qty} × ${Number(i.price).toFixed(2)}</span>
             <span>${(i.qty * i.price).toFixed(2)}</span>
           </div>
         `).join("")}
         <div class="receipt-line"></div>
-        <div class="receipt-row"><strong>TOTAL:</strong><strong>Rs. ${bill.total.toFixed(2)}</strong></div>
-        <div class="receipt-row"><span>CASH:</span><span>Rs. ${bill.cashReceived.toFixed(2)}</span></div>
-        <div class="receipt-row"><strong>CHANGE:</strong><strong>Rs. ${bill.change.toFixed(2)}</strong></div>
+        <div class="receipt-row"><strong>TOTAL:</strong><strong>Rs. ${Number(bill.total).toFixed(2)}</strong></div>
+        <div class="receipt-row"><span>CASH:</span><span>Rs. ${Number(bill.cashReceived).toFixed(2)}</span></div>
+        <div class="receipt-row"><strong>CHANGE:</strong><strong>Rs. ${Number(bill.change).toFixed(2)}</strong></div>
         <div class="receipt-line"></div>
         <div class="receipt-center">Thank You! Come Again!</div>
       `;
-      document.getElementById("receiptPrintArea").innerHTML = html;
+
       document.getElementById("receiptModal").classList.add("open");
     }
 
-    function finishReceipt() {
+    /* ================= ONE-TIME COUNTER QR PUSH & REAL-TIME CLAIM MONITOR ================= */
+    window.sendCurrentBillToCounterQR = async () => {
+      if (!lastCompletedBill) return;
+      if (!shopProfile.linkedQrId) {
+        showToast("⚠️ මුලින්ම Settings වලින් Counter QR කාඩ්පත සම්බන්ධ කරන්න!");
+        return;
+      }
+
+      const sendBtn = document.getElementById("sendQrBtn");
+      const qrBox = document.getElementById("qrLiveBox");
+      const cancelBtn = document.getElementById("cancelQrBtn");
+      sendBtn.disabled = true;
+      sendBtn.textContent = "⏳ QR එකට යවමින්...";
+
+      // Public customer-safe bill payload (NO cost or netProfit included!)
+      const customerBill = {
+        id: lastCompletedBill.id,
+        date: lastCompletedBill.date,
+        time: lastCompletedBill.time,
+        shopName: shopProfile.shopName || "RETAIL SHOP",
+        shopAddress: shopProfile.address || "",
+        shopPhone: shopProfile.phone || "",
+        items: lastCompletedBill.items.map(i => ({ name: i.name, price: i.price, qty: i.qty })),
+        total: lastCompletedBill.total,
+        cashReceived: lastCompletedBill.cashReceived,
+        change: lastCompletedBill.change
+      };
+
+      const qrRef = doc(db, "qr_stands", shopProfile.linkedQrId);
+      try {
+        await updateDoc(qrRef, {
+          shopId: currentUser.uid,
+          shopName: shopProfile.shopName || "",
+          billStatus: "active",
+          liveBill: customerBill,
+          updatedAt: serverTimestamp()
+        });
+
+        playBeep(1500, 0.1);
+        qrBox.style.display = "block";
+        qrBox.className = "qr-live-box waiting";
+        qrBox.textContent = `🟡 QR (${shopProfile.linkedQrId}) සූදානම්! කස්ටමර්ට දැන් ස්කෑන් කරන්න කියන්න...`;
+        cancelBtn.style.display = "inline-flex";
+        sendBtn.textContent = "🔄 නැවත QR එකට යවන්න";
+        sendBtn.disabled = false;
+
+        // Live monitor: Detects the exact second the customer scans & wipes the bill!
+        if (unsubQrLive) unsubQrLive();
+        unsubQrLive = onSnapshot(qrRef, (snap) => {
+          if (!snap.exists()) return;
+          const d = snap.data();
+          if (d.billStatus === "claimed") {
+            qrBox.className = "qr-live-box claimed";
+            qrBox.textContent = "✅ කස්ටමර් බිල ලබාගත්තා! (QR එකෙන් ස්වයංක්‍රීයව ඉවත් විය)";
+            cancelBtn.style.display = "none";
+            playBeep(1800, 0.12);
+          } else if (d.billStatus === "empty") {
+            qrBox.className = "qr-live-box";
+            qrBox.textContent = "✖️ QR එකේ බිල Cancel කර ඇත.";
+            cancelBtn.style.display = "none";
+          }
+        });
+      } catch (err) {
+        console.error(err);
+        showToast("❌ QR එකට යැවීමට නොහැකි වුණා. ඉන්ටර්නෙට් චෙක් කරන්න.");
+        sendBtn.disabled = false;
+        sendBtn.textContent = "🔲 QR Code එකට බිල යවන්න (One-Time Auto PDF)";
+      }
+    };
+
+    window.cancelActiveCounterQR = async () => {
+      if (!shopProfile.linkedQrId) return;
+      try {
+        await updateDoc(doc(db, "qr_stands", shopProfile.linkedQrId), {
+          shopId: currentUser.uid,
+          billStatus: "empty",
+          liveBill: null
+        });
+        showToast("✖️ QR එකේ බිල Cancel කළා");
+      } catch (e) {}
+    };
+
+    /* ================= OFFLINE QUICK SHARE PDF (ANDROID / iOS NATIVE SHARE) ================= */
+    window.quickSharePDF = async () => {
+      if (!lastCompletedBill) return;
+      showToast("📄 PDF බිල සාදමින්...");
+      try {
+        const paper = document.getElementById("receiptPrintArea");
+        const canvas = await html2canvas(paper, { scale: 2.2, backgroundColor: "#ffffff" });
+        const imgData = canvas.toDataURL("image/png");
+        const { jsPDF } = window.jspdf;
+        const pdfW = 80;
+        const pdfH = (canvas.height * pdfW) / canvas.width;
+        const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: [pdfW, Math.max(pdfH + 6, 80)] });
+        pdf.addImage(imgData, "PNG", 0, 3, pdfW, pdfH);
+
+        const filename = `Bill_${lastCompletedBill.id}.pdf`;
+        const blob = pdf.output("blob");
+        const file = new File([blob], filename, { type: "application/pdf" });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: `Bill #${lastCompletedBill.id}`,
+            text: `${shopProfile.shopName} — Total: Rs.${Number(lastCompletedBill.total).toFixed(2)}`,
+            files: [file]
+          });
+        } else {
+          pdf.save(filename);
+          showToast("📥 PDF ඩවුන්ලෝඩ් වුණා!");
+        }
+      } catch (err) {
+        if (err.name !== "AbortError") showToast("⚠️ PDF Share කිරීමට නොහැකි වුණා.");
+      }
+    };
+
+    window.finishReceipt = () => {
+      if (unsubQrLive) { unsubQrLive(); unsubQrLive = null; }
       closeModal("receiptModal");
       cart = [];
       renderCart();
-      renderReports();
-    }
+      loadDailyReports();
+    };
 
-    /* =========================================================================
-       BLUETOOTH 58mm THERMAL PRINTER (ESC/POS)
-       ========================================================================= */
-    async function connectBluetoothPrinter() {
+    /* ================= BLUETOOTH 58mm THERMAL PRINTER ================= */
+    window.connectBluetoothPrinter = async () => {
       if (!navigator.bluetooth) {
-        showToast("⚠️ Web Bluetooth සපෝට් කරන්නේ Android Chrome (HTTPS) වල පමණයි.");
+        showToast("⚠️ Web Bluetooth වැඩ කරන්නේ Android Chrome (HTTPS) වල පමණයි.");
         return;
       }
       try {
@@ -1537,95 +1704,88 @@
             "49535343-fe7d-4ae5-8fa9-9fafd205e455"
           ]
         });
-
         const server = await btDevice.gatt.connect();
         const services = await server.getPrimaryServices();
-        for (const service of services) {
-          const chars = await service.getCharacteristics();
+        for (const s of services) {
+          const chars = await s.getCharacteristics();
           for (const c of chars) {
-            if (c.properties.write || c.properties.writeWithoutResponse) {
-              btCharacteristic = c;
-              break;
-            }
+            if (c.properties.write || c.properties.writeWithoutResponse) { btCharacteristic = c; break; }
           }
           if (btCharacteristic) break;
         }
-
         if (btCharacteristic) {
           document.getElementById("btBtn").classList.add("connected");
-          document.getElementById("btLabel").textContent = btDevice.name || "Connected";
+          document.getElementById("btLabel").textContent = "OK";
           showToast("✅ Bluetooth Printer සම්බන්ධ වුණා!");
-        } else {
-          showToast("⚠️ Print channel එක හමු නොවුණා.");
         }
-      } catch (err) {
-        showToast("Bluetooth සම්බන්ධය අවලංගු වුණා.");
-      }
-    }
+      } catch (e) { showToast("Bluetooth සම්බන්ධය අවලංගු වුණා."); }
+    };
 
     async function printBluetoothCurrentBill() {
       if (!lastCompletedBill) return;
       if (!btCharacteristic) {
-        await connectBluetoothPrinter();
+        await window.connectBluetoothPrinter();
         if (!btCharacteristic) return;
       }
-
       const b = lastCompletedBill;
+      const shopTitle = (shopProfile.shopName || "RETAIL SHOP").replace(/[^\x20-\x7E]/g, "").slice(0, 28) || "SHOP";
       const line = "--------------------------------\n";
-      let text = "\x1B\x40\x1B\x61\x01\x1B\x45\x01QUICKPOS RETAIL SHOP\x1B\x45\x00\n";
+      let text = `\x1B\x40\x1B\x61\x01\x1B\x45\x01${shopTitle}\x1B\x45\x00\n`;
       text += `Bill #${b.id}  ${b.date} ${b.time}\n\x1B\x61\x00${line}`;
-
       b.items.forEach(i => {
-        const cleanName = i.name.replace(/[^\x20-\x7E]/g, "").slice(0, 30) || "Item";
-        const left = `${i.qty} x ${i.price.toFixed(2)}`;
-        const right = (i.qty * i.price).toFixed(2);
-        text += `${cleanName}\n${padRow(left, right)}`;
+        const nm = i.name.replace(/[^\x20-\x7E]/g, "").slice(0, 30) || "Item";
+        text += `${nm}\n${padRow(`${i.qty} x ${Number(i.price).toFixed(2)}`, (i.qty * i.price).toFixed(2))}`;
       });
-
-      text += line;
-      text += padRow("TOTAL:", `Rs.${b.total.toFixed(2)}`);
-      text += padRow("CASH:", `Rs.${b.cashReceived.toFixed(2)}`);
-      text += padRow("CHANGE:", `Rs.${b.change.toFixed(2)}`);
-      text += `${line}\x1B\x61\x01Thank You! Come Again!\n\n\n\n`;
+      text += `${line}${padRow("TOTAL:", `Rs.${Number(b.total).toFixed(2)}`)}`;
+      text += `${padRow("CASH:", `Rs.${Number(b.cashReceived).toFixed(2)}`)}`;
+      text += `${padRow("CHANGE:", `Rs.${Number(b.change).toFixed(2)}`)}${line}\x1B\x61\x01Thank You! Come Again!\n\n\n\n`;
 
       try {
         const bytes = new TextEncoder().encode(text);
-        for (let i = 0; i < bytes.length; i += 100) {
-          await btCharacteristic.writeValue(bytes.slice(i, i + 100));
-        }
+        for (let i = 0; i < bytes.length; i += 100) await btCharacteristic.writeValue(bytes.slice(i, i + 100));
         showToast("🖨️ බිල ප්‍රින්ට් වෙමින් පවතී!");
-      } catch (e) {
-        showToast("⚠️ Print දෝෂයක්. නැවත BT Connect කරන්න.");
-      }
+      } catch (e) { showToast("⚠️ Print දෝෂයක්. නැවත BT Connect කරන්න."); }
     }
+    window.printBluetoothCurrentBill = printBluetoothCurrentBill;
 
-    function padRow(left, right) {
-      return `${left}${" ".repeat(Math.max(1, 32 - left.length - right.length))}${right}\n`;
-    }
+    function padRow(l, r) { return `${l}${" ".repeat(Math.max(1, 32 - l.length - r.length))}${r}\n`; }
 
-    /* =========================================================================
-       PRODUCTS CRUD
-       ========================================================================= */
-    function openProductModal(barcode = "", addToCartAfter = false) {
+    /* ================= PRODUCTS CRUD (FIRESTORE) ================= */
+    window.openProductModal = (barcode = "", addToCartAfter = false, masterPrefill = null) => {
       scannerPausedByModal = true;
       const existing = products.find(p => p.barcode === barcode);
+      const hint = document.getElementById("masterHint");
+
       document.getElementById("prodModalTitle").textContent = existing
-        ? "✏️ භාණ්ඩය සංස්කරණය කරන්න"
-        : "🆕 අලුත් අයිටම් එකක් ඇතුළත් කරන්න";
+        ? "✏️ භාණ්ඩය සංස්කරණය කරන්න" : "🆕 අලුත් අයිටම් එකක් ඇතුළත් කරන්න";
 
       document.getElementById("pBarcode").value = barcode || "";
-      document.getElementById("pName").value = existing ? existing.name : "";
-      document.getElementById("pCost").value = existing ? existing.cost : "";
-      document.getElementById("pPrice").value = existing ? existing.price : "";
+      if (existing) {
+        document.getElementById("pName").value = existing.name;
+        document.getElementById("pCost").value = existing.cost;
+        document.getElementById("pPrice").value = existing.price;
+        hint.style.display = "none";
+      } else if (masterPrefill) {
+        document.getElementById("pName").value = masterPrefill.name || "";
+        document.getElementById("pCost").value = masterPrefill.cost || "";
+        document.getElementById("pPrice").value = masterPrefill.price || "";
+        hint.style.display = "block";
+      } else {
+        document.getElementById("pName").value = "";
+        document.getElementById("pCost").value = "";
+        document.getElementById("pPrice").value = "";
+        hint.style.display = "none";
+      }
+
       document.getElementById("pAddToCartAfter").value = addToCartAfter ? "1" : "0";
       previewUnitProfit();
-
       document.getElementById("productModal").classList.add("open");
       setTimeout(() => {
-        if (barcode) document.getElementById("pName").focus();
+        if (barcode && !masterPrefill) document.getElementById("pName").focus();
+        else if (masterPrefill) document.getElementById("pPrice").focus();
         else document.getElementById("pBarcode").focus();
-      }, 150);
-    }
+      }, 140);
+    };
 
     function previewUnitProfit() {
       const c = parseFloat(document.getElementById("pCost").value) || 0;
@@ -1637,148 +1797,187 @@
         el.textContent = `එකකින් ශුද්ධ ලාභය: ${formatRs(profit)}`;
       } else el.textContent = "";
     }
+    window.previewUnitProfit = previewUnitProfit;
 
-    function saveProduct(e) {
+    window.saveProduct = async (e) => {
       e.preventDefault();
-      const barcode = document.getElementById("pBarcode").value.trim();
+      const barcode = document.getElementById("pBarcode").value.trim().replace(/\//g, "-");
       const name = document.getElementById("pName").value.trim();
       const cost = parseFloat(document.getElementById("pCost").value);
       const price = parseFloat(document.getElementById("pPrice").value);
       const addAfter = document.getElementById("pAddToCartAfter").value === "1";
 
-      const idx = products.findIndex(p => p.barcode === barcode);
-      const obj = { barcode, name, cost, price };
-
-      if (idx >= 0) products[idx] = obj;
-      else products.unshift(obj);
-
-      DB.saveProducts(products);
-      closeModal("productModal");
-      renderProducts();
-
-      if (addAfter) {
-        addToCart(obj);
-        showToast(`✅ ${name} Save වී බිලට එකතු වුණා!`);
-      } else {
-        showToast("✅ භාණ්ඩය Save කළා!");
+      const obj = { barcode, name, cost, price, updatedAt: serverTimestamp() };
+      try {
+        await setDoc(doc(db, "shops", currentUser.uid, "products", barcode), obj);
+        closeModal("productModal");
+        if (addAfter) {
+          addToCart({ barcode, name, cost, price });
+          showToast(`✅ ${name} Save වී බිලට එකතු වුණා!`);
+        } else {
+          showToast("✅ භාණ්ඩය Save කළා!");
+        }
+      } catch (err) {
+        showToast("❌ Save කිරීමේ දෝෂයක්.");
       }
-    }
+    };
 
-    function deleteProduct(barcode) {
+    window.deleteProduct = async (barcode) => {
       if (!confirm("මේ භාණ්ඩය ඉවත් කරන්නද?")) return;
-      products = products.filter(p => p.barcode !== barcode);
-      DB.saveProducts(products);
-      renderProducts();
-      showToast("භාණ්ඩය ඉවත් කළා");
-    }
+      await deleteDoc(doc(db, "shops", currentUser.uid, "products", barcode));
+      showToast("🗑️ භාණ්ඩය ඉවත් කළා");
+    };
 
     function renderProducts() {
       const q = (document.getElementById("prodSearch").value || "").toLowerCase();
-      const filtered = products.filter(p => p.name.toLowerCase().includes(q) || p.barcode.includes(q));
+      const filtered = products.filter(p => (p.name || "").toLowerCase().includes(q) || (p.barcode || "").includes(q));
       document.getElementById("prodCount").textContent = products.length;
 
       const list = document.getElementById("productsList");
       if (filtered.length === 0) {
-        list.innerHTML = `<div class="cart-empty">භාණ්ඩ හමු නොවුණා.</div>`;
+        list.innerHTML = `<div class="cart-empty">භාණ්ඩ හමු නොවුණා. බාකෝඩ් ස්කෑන් කරලා හෝ + බොත්තමෙන් එකතු කරන්න.</div>`;
         return;
       }
 
       list.innerHTML = filtered.map(p => {
-        const profit = p.price - p.cost;
+        const profit = Number(p.price) - Number(p.cost);
         return `
           <div class="list-row">
             <div>
               <div style="font-weight:700;">${escapeHtml(p.name)}</div>
-              <div class="item-sub">
-                Barcode: ${p.barcode} | ගත්: Rs.${p.cost} | විකු: <strong>Rs.${p.price}</strong>
-              </div>
+              <div class="item-sub">Barcode: ${escapeHtml(p.barcode)} | ගත්: Rs.${p.cost} | විකු: <strong>Rs.${p.price}</strong></div>
               <span class="badge badge-green" style="margin-top:4px;">ලාභය: Rs.${profit.toFixed(2)}</span>
             </div>
             <div style="display:flex; gap:6px;">
-              <button class="btn btn-ghost btn-sm" onclick="openProductModal('${p.barcode}', false)">✏️</button>
-              <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.barcode}')">🗑️</button>
+              <button class="btn btn-ghost btn-sm" onclick="openProductModal('${escapeAttr(p.barcode)}', false)">✏️</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteProduct('${escapeAttr(p.barcode)}')">🗑️</button>
             </div>
           </div>
         `;
       }).join("");
     }
+    window.renderProducts = renderProducts;
 
-    /* =========================================================================
-       DAILY BUSINESS & NET PROFIT REPORT
-       ========================================================================= */
-    function renderReports() {
+    /* ================= DAILY BUSINESS & NET PROFIT REPORT (FIRESTORE) ================= */
+    let cachedDayBills = [];
+
+    async function loadDailyReports() {
+      if (!currentUser) return;
       const dateInput = document.getElementById("reportDate");
       if (!dateInput.value) dateInput.value = getTodayISO();
       const selectedDate = dateInput.value;
 
-      const bills = DB.getBills().filter(b => b.date === selectedDate);
-      const totalSales = bills.reduce((s, b) => s + b.total, 0);
-      const totalCost = bills.reduce((s, b) => s + b.totalCost, 0);
-      const totalProfit = bills.reduce((s, b) => s + b.netProfit, 0);
-      const totalItems = bills.reduce((s, b) => s + b.items.reduce((x, i) => x + i.qty, 0), 0);
-      const margin = totalSales > 0 ? ((totalProfit / totalSales) * 100).toFixed(1) : 0;
-
-      document.getElementById("statProfit").textContent = formatRs(totalProfit);
-      document.getElementById("statMargin").textContent = `ලාභ ප්‍රතිශතය (Profit Margin): ${margin}%`;
-      document.getElementById("statSales").textContent = formatRs(totalSales);
-      document.getElementById("statBillsCount").textContent = `බිල් ${bills.length} කි`;
-      document.getElementById("statCost").textContent = formatRs(totalCost);
-      document.getElementById("statItemsSold").textContent = `අයිටම් ${totalItems} ක් විකුණා ඇත`;
-
       const hist = document.getElementById("billsHistory");
-      if (bills.length === 0) {
-        hist.innerHTML = `<div class="cart-empty">මේ දිනයේ තවම බිල් නොමැත.</div>`;
-        return;
+      hist.innerHTML = `<div class="cart-empty">වාර්තා ලබා ගනිමින්...</div>`;
+
+      try {
+        const q = query(collection(db, "shops", currentUser.uid, "bills"), where("date", "==", selectedDate));
+        const snap = await getDocs(q);
+        cachedDayBills = [];
+        snap.forEach(d => cachedDayBills.push(d.data()));
+        cachedDayBills.sort((a, b) => (b.id || "").localeCompare(a.id || ""));
+
+        const totalSales = cachedDayBills.reduce((s, b) => s + Number(b.total || 0), 0);
+        const totalCost = cachedDayBills.reduce((s, b) => s + Number(b.totalCost || 0), 0);
+        const totalProfit = cachedDayBills.reduce((s, b) => s + Number(b.netProfit || 0), 0);
+        const totalItems = cachedDayBills.reduce((s, b) => s + (b.items || []).reduce((x, i) => x + Number(i.qty || 0), 0), 0);
+        const margin = totalSales > 0 ? ((totalProfit / totalSales) * 100).toFixed(1) : 0;
+
+        document.getElementById("statProfit").textContent = formatRs(totalProfit);
+        document.getElementById("statMargin").textContent = `ලාභ ප්‍රතිශතය (Profit Margin): ${margin}%`;
+        document.getElementById("statSales").textContent = formatRs(totalSales);
+        document.getElementById("statBillsCount").textContent = `බිල් ${cachedDayBills.length} කි`;
+        document.getElementById("statCost").textContent = formatRs(totalCost);
+        document.getElementById("statItemsSold").textContent = `අයිටම් ${totalItems} ක් විකුණා ඇත`;
+
+        if (cachedDayBills.length === 0) {
+          hist.innerHTML = `<div class="cart-empty">මේ දිනයේ තවම බිල් නොමැත.</div>`;
+          return;
+        }
+
+        hist.innerHTML = cachedDayBills.map(b => `
+          <div class="list-row">
+            <div>
+              <div style="font-weight:700;">#${escapeHtml(b.id)} <span style="color:var(--muted); font-weight:500;">(${escapeHtml(b.time)})</span></div>
+              <div class="item-sub">${(b.items || []).map(i => `${escapeHtml(i.name)} ×${i.qty}`).join(", ")}</div>
+              <span class="badge badge-green" style="margin-top:4px;">ශුද්ධ ලාභය: ${formatRs(b.netProfit)}</span>
+            </div>
+            <div style="text-align:right;">
+              <strong style="display:block; font-size:15px;">${formatRs(b.total)}</strong>
+              <button class="btn btn-ghost btn-sm" style="margin-top:4px;" onclick="reopenBill('${escapeAttr(b.id)}')">🧾 බිල</button>
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        hist.innerHTML = `<div class="cart-empty">වාර්තා ලබාගැනීමට නොහැකි වුණා.</div>`;
       }
-
-      hist.innerHTML = bills.map(b => `
-        <div class="list-row">
-          <div>
-            <div style="font-weight:700;">#${b.id} <span style="color:var(--muted); font-weight:500;">(${b.time})</span></div>
-            <div class="item-sub">${b.items.map(i => `${i.name} ×${i.qty}`).join(", ")}</div>
-            <span class="badge badge-green" style="margin-top:4px;">ශුද්ධ ලාභය: ${formatRs(b.netProfit)}</span>
-          </div>
-          <div style="text-align:right;">
-            <strong style="display:block; font-size:15px;">${formatRs(b.total)}</strong>
-            <button class="btn btn-ghost btn-sm" style="margin-top:4px;" onclick='reprintBill(${JSON.stringify(b.id)})'>🖨️ බිල</button>
-          </div>
-        </div>
-      `).join("");
     }
+    window.loadDailyReports = loadDailyReports;
 
-    function reprintBill(billId) {
-      const bill = DB.getBills().find(b => b.id === billId);
+    window.reopenBill = (billId) => {
+      const bill = cachedDayBills.find(b => b.id === billId);
       if (!bill) return;
       lastCompletedBill = bill;
       renderReceiptModal(bill);
-    }
+    };
 
-    /* =========================================================================
-       NAVIGATION, THEME & UTILS
-       ========================================================================= */
-    function switchPage(pageName) {
+    /* ================= SHOP SETTINGS & QR RE-LINK ================= */
+    window.openSettingsModal = () => {
+      scannerPausedByModal = true;
+      document.getElementById("setQrText").textContent = shopProfile.linkedQrId || "ලින්ක් කර නැත";
+      document.getElementById("setShopName").value = shopProfile.shopName || "";
+      document.getElementById("setShopAddr").value = shopProfile.address || "";
+      document.getElementById("setShopPhone").value = shopProfile.phone || "";
+      document.getElementById("settingsModal").classList.add("open");
+    };
+
+    window.saveShopProfile = async (e) => {
+      e.preventDefault();
+      const shopName = document.getElementById("setShopName").value.trim();
+      const address = document.getElementById("setShopAddr").value.trim();
+      const phone = document.getElementById("setShopPhone").value.trim();
+      try {
+        await updateDoc(doc(db, "shops", currentUser.uid), { shopName, address, phone });
+        shopProfile.shopName = shopName;
+        shopProfile.address = address;
+        shopProfile.phone = phone;
+        updateShopHeaderUI();
+        closeModal("settingsModal");
+        showToast("✅ වෙළඳසැල් විස්තර යාවත්කාලීන වුණා!");
+      } catch (err) {
+        showToast("❌ Save කිරීමට නොහැකි වුණා.");
+      }
+    };
+
+    window.openQrRelinkFlow = async () => {
+      closeModal("settingsModal");
+      await stopPosScanner(false);
+      showScreen("qrSetup");
+      startQrLinkScanner();
+    };
+
+    /* ================= NAVIGATION, THEME & UTILS ================= */
+    window.switchPage = (pageName) => {
       document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
       document.getElementById(`page-${pageName}`).classList.add("active");
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.page === pageName));
       document.getElementById("checkoutBar").style.display = pageName === "pos" ? "block" : "none";
-
-      if (pageName === "reports") renderReports();
+      if (pageName === "reports") loadDailyReports();
       if (pageName === "products") renderProducts();
-    }
+    };
 
     function closeModal(id) {
       document.getElementById(id).classList.remove("open");
-      // Resume scanner if no modals are open
-      const anyOpen = document.querySelector(".modal-backdrop.open");
-      if (!anyOpen) scannerPausedByModal = false;
+      if (!document.querySelector(".modal-backdrop.open")) scannerPausedByModal = false;
     }
+    window.closeModal = closeModal;
 
-    function toggleTheme() {
+    window.toggleTheme = () => {
       const html = document.documentElement;
       const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
       html.setAttribute("data-theme", next);
-      localStorage.setItem("qpos_theme", next);
-    }
+      localStorage.setItem("ukpos_theme", next);
+    };
 
     function formatRs(num) {
       return "Rs. " + Number(num || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1790,23 +1989,18 @@
     }
 
     function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({
+      return String(str || "").replace(/[&<>"']/g, m => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
     }
 
-    /* =========================================================================
-       INIT ON LOAD
-       ========================================================================= */
-    window.addEventListener("DOMContentLoaded", () => {
-      const savedTheme = localStorage.getItem("qpos_theme");
-      if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
+    function escapeAttr(str) {
+      return String(str || "").replace(/['"\\]/g, "");
+    }
 
-      renderCart();
-      renderProducts();
-      renderReports();
-      startScanner();
-    });
+    // Apply saved theme immediately
+    const savedTheme = localStorage.getItem("ukpos_theme");
+    if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
   </script>
 </body>
 </html>
